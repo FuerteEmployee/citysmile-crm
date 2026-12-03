@@ -5,6 +5,7 @@ const Staff = require("../models/Staff");
 const { invalidateTenantAccess } = require("../utils/tenantAccess");
 const { invalidatePlanModules } = require("../middleware/planModules");
 const { TENANT_FEATURE_KEYS } = require("../config/tenantFeatures");
+const { getTenantMetrics, getTenantRecords, ControlValidationError } = require("../services/controlMetrics");
 const pkg = require("../../package.json");
 
 // Server-to-server API used by the separate Super Admin panel to manage the
@@ -161,5 +162,42 @@ exports.updateTenant = async (req, res) => {
     res.json(tenant);
   } catch (err) {
     res.status(400).json({ message: "Error updating company", error: err.message });
+  }
+};
+
+const loadTargetTenant = async (req, res) => {
+  const id = resolveTenantId(req, res);
+  if (!id) return null;
+  const tenant = await Tenant.findById(id).select("company_name status settings").lean();
+  if (!tenant) {
+    res.status(404).json({ message: "Company not found on this server" });
+    return null;
+  }
+  return tenant;
+};
+
+// GET /api/control/tenants/:id/metrics?from=&to=
+exports.getTenantMetrics = async (req, res) => {
+  try {
+    const tenant = await loadTargetTenant(req, res);
+    if (!tenant) return;
+    const data = await getTenantMetrics(tenant, { from: req.query.from, to: req.query.to });
+    res.json(data);
+  } catch (err) {
+    const status = err instanceof ControlValidationError ? 400 : 500;
+    res.status(status).json({ message: status === 400 ? err.message : "Error reading company metrics", error: err.message });
+  }
+};
+
+// GET /api/control/tenants/:id/records?module=&page=&limit=&search=&status=&from=&to=
+exports.getTenantRecords = async (req, res) => {
+  try {
+    const tenant = await loadTargetTenant(req, res);
+    if (!tenant) return;
+    const data = await getTenantRecords(tenant, req.query || {});
+    res.json(data);
+  } catch (err) {
+    const status = err instanceof ControlValidationError ? 400 : 500;
+    res.status(status).json({ message: status === 400 ? err.message : "Error reading company records", error: err.message });
   }
 };

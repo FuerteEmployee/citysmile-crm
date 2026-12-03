@@ -9,5 +9,7 @@ router.use(controlAuth);
 router.get("/status", control.getStatus);
 router.get("/tenants/:id", control.getTenant);
 router.put("/tenants/:id", control.updateTenant);
+router.get("/tenants/:id/metrics", control.getTenantMetrics);
+router.get("/tenants/:id/records", control.getTenantRecords);
 
 module.exports = router;
