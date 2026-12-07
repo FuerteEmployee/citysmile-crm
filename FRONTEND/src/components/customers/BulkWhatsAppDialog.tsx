@@ -4,6 +4,7 @@ import { Loader2, MessageCircle, RefreshCw, Upload } from "lucide-react";
 
 import { whatsappCampaignService } from "@/api/services/whatsappCampaign.service";
 import { useToast } from "@/hooks/use-toast";
+import { HEADER_MEDIA_RULES, headerFileError, headerMediaOf } from "@/lib/whatsappHeaderMedia";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,6 +28,7 @@ interface Template {
   label: string;
   body: string;
   requiresImage: boolean;
+  requiresVideo?: boolean;
   variables: { index: number; source: string }[];
 }
 
@@ -63,6 +65,22 @@ export function BulkWhatsAppDialog({ open, onOpenChange, customers, selectedIds,
   });
   const templates: Template[] = data?.data || [];
   const template = templates.find((t) => t.id === templateId);
+  const headerMedia = headerMediaOf(template);
+
+  // An image picked for one template does not carry over to a video template.
+  useEffect(() => {
+    setImageFile((f) => (f && headerMedia && !headerFileError(headerMedia, f) ? f : null));
+  }, [headerMedia]);
+
+  const pickHeaderFile = (file?: File | null) => {
+    if (!file || !headerMedia) return;
+    const error = headerFileError(headerMedia, file);
+    if (error) {
+      toast({ title: error, variant: "destructive" });
+      return;
+    }
+    setImageFile(file);
+  };
 
   const { recipients, missingPhone, notLoaded } = useMemo(() => {
     const byId = new Map(customers.map((c) => [c._id, c]));
@@ -126,7 +144,7 @@ export function BulkWhatsAppDialog({ open, onOpenChange, customers, selectedIds,
   });
 
   const canSend =
-    recipients.length > 0 && !!templateId && (!template?.requiresImage || !!imageFile) && !sendMutation.isPending;
+    recipients.length > 0 && !!templateId && (!headerMedia || !!imageFile) && !sendMutation.isPending;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -175,19 +193,20 @@ export function BulkWhatsAppDialog({ open, onOpenChange, customers, selectedIds,
             {template && <p className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap">{template.body}</p>}
           </div>
 
-          {template?.requiresImage && (
+          {headerMedia && (
             <div>
-              <Label>Header image</Label>
+              <Label>{HEADER_MEDIA_RULES[headerMedia].label}</Label>
               <label className="flex items-center gap-2 border rounded-md px-3 py-2 cursor-pointer text-sm text-muted-foreground">
                 <Upload className="h-4 w-4" />
-                {imageFile ? imageFile.name : "Choose an image"}
+                {imageFile ? imageFile.name : headerMedia === "video" ? "Choose an MP4 video" : "Choose an image"}
                 <input
                   type="file"
-                  accept="image/*"
+                  accept={HEADER_MEDIA_RULES[headerMedia].accept}
                   className="hidden"
-                  onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+                  onChange={(e) => { pickHeaderFile(e.target.files?.[0]); e.target.value = ""; }}
                 />
               </label>
+              <p className="text-xs text-muted-foreground mt-1">{HEADER_MEDIA_RULES[headerMedia].hint}</p>
             </div>
           )}
 

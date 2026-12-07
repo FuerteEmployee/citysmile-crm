@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { getLeads, getLeadById, createLead, updateLead, updateLeadStatus, deleteLead, importLeads, convertToCustomer, markAsLost, markAsJunk, bulkDeleteLeads, bulkConvertToCustomer } = require("../controllers/lead_controller");
+const { getLeads, getLeadById, getLeadWhatsAppMessages, createLead, updateLead, updateLeadStatus, deleteLead, importLeads, convertToCustomer, markAsLost, markAsJunk, bulkDeleteLeads, bulkConvertToCustomer } = require("../controllers/lead_controller");
 const { getOverview, getFollowUps, getConversions, updateConversion, setupPipelineStatuses } = require("../controllers/lead_insights_controller");
 const { protect, staffOnly, adminOnly, checkPermission, requireCapability } = require("../middleware/auth");
 const { requireTenantFeature } = require("../utils/tenantFeatures");
@@ -28,6 +28,7 @@ router.patch("/:id/lost", markAsLost);
 router.patch("/:id/junk", markAsJunk);
 
 router.patch("/:id/status", updateLeadStatus);
+router.get("/:id/whatsapp-messages", getLeadWhatsAppMessages);
 
 router.route("/:id")
   .get(getLeadById)

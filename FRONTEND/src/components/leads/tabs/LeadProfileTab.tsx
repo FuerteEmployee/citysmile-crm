@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { WhatsAppQuickChat } from "@/components/shared/WhatsAppQuickChat";
+import { LeadWhatsAppMessages } from "@/components/leads/LeadWhatsAppMessages";
 import { Edit } from "lucide-react";
 import { formatDate } from "@/lib/dateFormat";
 import { useCurrency } from "@/context/CurrencyContext";
@@ -75,6 +76,8 @@ export function LeadProfileTab({ lead, customFieldDefs, onEditClick }: LeadProfi
           <p className="text-sm font-medium text-slate-700 whitespace-pre-wrap">{lead.description}</p>
         </div>
       )}
+
+      <LeadWhatsAppMessages lead={lead} />
 
       {customFieldDefs.length > 0 && (
         <div className="pt-6 border-t border-slate-100 space-y-2">

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Loader2, RefreshCw, Image as ImageIcon, Upload, X } from "lucide-react";
+import { Plus, Loader2, RefreshCw, Image as ImageIcon, Upload, Video, X } from "lucide-react";
 
 import { whatsappCampaignService } from "@/api/services/whatsappCampaign.service";
 import { useToast } from "@/hooks/use-toast";
+import { HEADER_MEDIA_RULES, headerFileError, type HeaderMedia } from "@/lib/whatsappHeaderMedia";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -39,7 +40,12 @@ interface Template {
   rejectedReason?: string;
 }
 
-type HeaderType = "NONE" | "TEXT" | "IMAGE";
+type HeaderType = "NONE" | "TEXT" | "IMAGE" | "VIDEO";
+
+const HEADER_LABELS: Record<HeaderType, string> = { NONE: "None", TEXT: "Text", IMAGE: "Image", VIDEO: "Video" };
+
+// The media kind an IMAGE/VIDEO header takes, else null.
+const mediaOfHeader = (h: HeaderType): HeaderMedia | null => (h === "IMAGE" ? "image" : h === "VIDEO" ? "video" : null);
 
 const STATUS_STYLES: Record<string, string> = {
   APPROVED: "bg-emerald-50 text-emerald-600 border-emerald-200",
@@ -76,8 +82,10 @@ export function TemplatesPanel() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [examples, setExamples] = useState<string[]>([]);
-  const [image, setImage] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState("");
+  // Sample image or video for an IMAGE/VIDEO header.
+  const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [mediaPreview, setMediaPreview] = useState("");
+  const headerMedia = mediaOfHeader(form.headerType);
 
   const { data, isLoading, refetch, isRefetching } = useQuery({
     queryKey: ["whatsapp-templates-all"],
@@ -105,32 +113,35 @@ export function TemplatesPanel() {
   }, [varCount]);
 
   useEffect(() => {
-    if (!image) {
-      setImagePreview("");
+    if (!mediaFile) {
+      setMediaPreview("");
       return;
     }
-    const url = URL.createObjectURL(image);
-    setImagePreview(url);
+    const url = URL.createObjectURL(mediaFile);
+    setMediaPreview(url);
     return () => URL.revokeObjectURL(url);
-  }, [image]);
+  }, [mediaFile]);
 
   const reset = () => {
     setForm(emptyForm);
     setExamples([]);
-    setImage(null);
+    setMediaFile(null);
   };
 
-  const pickImage = (file?: File | null) => {
-    if (!file) return;
-    if (!/^image\/(jpeg|png)$/.test(file.type)) {
-      toast({ title: "Use a JPG or PNG image", variant: "destructive" });
+  // A picked image does not carry over to a video header, or the other way round.
+  const chooseHeaderType = (h: HeaderType) => {
+    if (mediaOfHeader(h) !== headerMedia) setMediaFile(null);
+    setForm({ ...form, headerType: h });
+  };
+
+  const pickMedia = (file?: File | null) => {
+    if (!file || !headerMedia) return;
+    const error = headerFileError(headerMedia, file);
+    if (error) {
+      toast({ title: error, variant: "destructive" });
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast({ title: "Image is larger than 5 MB", variant: "destructive" });
-      return;
-    }
-    setImage(file);
+    setMediaFile(file);
   };
 
   const createMutation = useMutation({
@@ -142,13 +153,14 @@ export function TemplatesPanel() {
         body: form.body,
         footer: form.footer,
         header: form.headerType === "TEXT" ? form.header : "",
-        headerType: form.headerType === "IMAGE" ? "IMAGE" : "TEXT",
+        headerType: headerMedia ? form.headerType : "TEXT",
         bodyExamples: examples,
       };
-      if (form.headerType === "IMAGE" && image) {
+      if (headerMedia && mediaFile) {
         const fd = new FormData();
         Object.entries(payload).forEach(([k, v]) => fd.append(k, typeof v === "object" ? JSON.stringify(v) : String(v)));
-        fd.append("image", image);
+        // The server reads the sample from the "image" field for both kinds.
+        fd.append("image", mediaFile);
         return whatsappCampaignService.createTemplate(fd);
       }
       return whatsappCampaignService.createTemplate(payload);
@@ -168,7 +180,7 @@ export function TemplatesPanel() {
     !!form.name &&
     !!form.body.trim() &&
     !missingExample &&
-    (form.headerType !== "IMAGE" || !!image) &&
+    (!headerMedia || !!mediaFile) &&
     (form.headerType !== "TEXT" || !!form.header.trim());
 
   // Preview with the example values in place of {{n}}.
@@ -229,15 +241,15 @@ export function TemplatesPanel() {
                   <div>
                     <Label>Header (optional)</Label>
                     <div className="flex gap-2 mt-1">
-                      {(["NONE", "TEXT", "IMAGE"] as HeaderType[]).map((h) => (
+                      {(["NONE", "TEXT", "IMAGE", "VIDEO"] as HeaderType[]).map((h) => (
                         <Button
                           key={h}
                           type="button"
                           size="sm"
                           variant={form.headerType === h ? "default" : "outline"}
-                          onClick={() => setForm({ ...form, headerType: h })}
+                          onClick={() => chooseHeaderType(h)}
                         >
-                          {h === "NONE" ? "None" : h === "TEXT" ? "Text" : "Image"}
+                          {HEADER_LABELS[h]}
                         </Button>
                       ))}
                     </div>
@@ -250,31 +262,37 @@ export function TemplatesPanel() {
                         placeholder="e.g. Special offer for you"
                       />
                     )}
-                    {form.headerType === "IMAGE" && (
+                    {headerMedia && (
                       <div className="mt-2 rounded-md border border-primary/30 bg-primary/5 p-3 space-y-2">
                         <div className="flex items-center gap-2 text-sm font-medium">
-                          <ImageIcon className="h-4 w-4" /> Sample image <Badge variant="outline">Required by Meta</Badge>
+                          {headerMedia === "video" ? <Video className="h-4 w-4" /> : <ImageIcon className="h-4 w-4" />}
+                          Sample {headerMedia} <Badge variant="outline">Required by Meta</Badge>
                         </div>
                         <div className="flex items-center gap-2">
                           <label className="flex flex-1 items-center gap-2 border rounded-md bg-background px-3 py-2 cursor-pointer text-sm text-muted-foreground min-w-0">
                             <Upload className="h-4 w-4 shrink-0" />
-                            <span className="truncate">{image ? `${image.name} — click to change` : "Choose JPG or PNG"}</span>
+                            <span className="truncate">
+                              {mediaFile
+                                ? `${mediaFile.name} — click to change`
+                                : headerMedia === "video" ? "Choose MP4 video" : "Choose JPG or PNG"}
+                            </span>
                             <input
                               type="file"
-                              accept="image/jpeg,image/png"
+                              accept={HEADER_MEDIA_RULES[headerMedia].accept}
                               className="hidden"
-                              onChange={(e) => { pickImage(e.target.files?.[0]); e.target.value = ""; }}
+                              onChange={(e) => { pickMedia(e.target.files?.[0]); e.target.value = ""; }}
                             />
                           </label>
-                          {image && (
-                            <Button type="button" variant="outline" size="sm" onClick={() => setImage(null)}>
+                          {mediaFile && (
+                            <Button type="button" variant="outline" size="sm" onClick={() => setMediaFile(null)}>
                               <X className="h-4 w-4 mr-1" /> Remove
                             </Button>
                           )}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          Only for Meta's review — every campaign can send its own image. JPG or PNG, max 5 MB,
-                          recommended 1080×1080 (square) or 1080×566 (landscape).
+                          {headerMedia === "video"
+                            ? "Only for Meta's review — every campaign can send its own video. MP4 (H.264 video, AAC audio), max 16 MB."
+                            : "Only for Meta's review — every campaign can send its own image. JPG or PNG, max 5 MB, recommended 1080×1080 (square) or 1080×566 (landscape)."}
                         </p>
                       </div>
                     )}
@@ -319,12 +337,16 @@ export function TemplatesPanel() {
                   <Label className="text-xs">Preview</Label>
                   <div className="mt-1 rounded-lg bg-[#efeae2] p-3">
                     <div className="rounded-lg bg-white shadow-sm overflow-hidden text-sm">
-                      {form.headerType === "IMAGE" &&
-                        (imagePreview ? (
-                          <img src={imagePreview} alt="Header" className="w-full max-h-40 object-cover" />
+                      {headerMedia &&
+                        (mediaPreview ? (
+                          headerMedia === "video" ? (
+                            <video src={mediaPreview} controls muted className="w-full max-h-40 bg-black" />
+                          ) : (
+                            <img src={mediaPreview} alt="Header" className="w-full max-h-40 object-cover" />
+                          )
                         ) : (
                           <div className="h-28 bg-muted flex items-center justify-center text-muted-foreground">
-                            <ImageIcon className="h-6 w-6" />
+                            {headerMedia === "video" ? <Video className="h-6 w-6" /> : <ImageIcon className="h-6 w-6" />}
                           </div>
                         ))}
                       <div className="p-2.5 space-y-1">
@@ -365,6 +387,9 @@ export function TemplatesPanel() {
                     {t.label}
                     {t.headerFormat === "IMAGE" && (
                       <Badge variant="outline" className="gap-1"><ImageIcon className="h-3 w-3" /> Image</Badge>
+                    )}
+                    {t.headerFormat === "VIDEO" && (
+                      <Badge variant="outline" className="gap-1"><Video className="h-3 w-3" /> Video</Badge>
                     )}
                   </div>
                   <div className="text-xs text-muted-foreground truncate">

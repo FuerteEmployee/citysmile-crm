@@ -1,7 +1,7 @@
 const WhatsAppInbox = require("../models/WhatsAppInbox");
 const Lead = require("../models/Lead");
 const { getActiveIntegration, sendWhatsAppMessageResult, sendTemplateMessage } = require("../services/whatsapp_service");
-const { getMergedTemplates } = require("../services/whatsapp_template_service");
+const { getMergedTemplates, headerMediaType, headerFileError } = require("../services/whatsapp_template_service");
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -219,11 +219,17 @@ const sendTemplateToConversation = async (req, res) => {
     const template = templates.find((t) => t.id === templateId);
     if (!template) return res.status(400).json({ message: "Template not found or not approved yet" });
 
-    let imageUrl = null;
-    if (template.requiresImage) {
-      if (!req.file) return res.status(400).json({ message: "This template needs a header image" });
+    // Header image or video, when the template has one.
+    const mediaType = headerMediaType(template);
+    let mediaUrl = null;
+    if (mediaType) {
+      if (mediaType === "image" && !req.file) return res.status(400).json({ message: "This template needs a header image" });
+      if (mediaType === "video") {
+        const fileError = headerFileError("video", req.file);
+        if (fileError) return res.status(400).json({ message: fileError });
+      }
       const upload = require("../hrms/utils/cloudinary_config");
-      imageUrl = await upload.uploadToCloudinary(req.file, "whatsapp_inbox");
+      mediaUrl = await upload.uploadToCloudinary(req.file, "whatsapp_inbox");
     }
 
     const result = await sendTemplateMessage(
@@ -231,8 +237,9 @@ const sendTemplateToConversation = async (req, res) => {
       await replyTarget(req.user.tenant_id, req.params.mobile),
       templateId,
       bodyParams || [],
-      imageUrl,
-      template.language
+      mediaUrl,
+      template.language,
+      mediaType || "image"
     );
     if (!result.success) return res.status(400).json({ message: result.error || "Send failed" });
 
@@ -243,8 +250,8 @@ const sendTemplateToConversation = async (req, res) => {
       from: integration.display_phone_number || "",
       mobile: req.params.mobile,
       message: `[Template: ${templateId}]`,
-      msg_type: imageUrl ? "image" : "text",
-      media_url: imageUrl,
+      msg_type: mediaUrl ? mediaType : "text",
+      media_url: mediaUrl,
       wa_message_id: result.messageId,
       lead_id: lead?._id || null,
       direction: "out",

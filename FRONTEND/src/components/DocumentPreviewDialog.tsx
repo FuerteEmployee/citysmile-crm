@@ -14,8 +14,9 @@ import { resolveImageUrl } from "@/lib/resolveImageUrl";
 import { isRudraverseTenant } from "@/lib/rudraverseTenant";
 import { canAccessBankDetails } from "@/lib/bankDetailsAccess";
 import { isEkagraUser } from "@/lib/ekagraTenant";
-import { EkagraTaxInvoiceLayout, ClassicInvoiceLayout, LetterheadInvoiceLayout } from "@/components/invoiceFormatLayouts";
-import { getLetterheadCompany, getLetterheadTitle, isLetterheadFormat } from "@/lib/invoicePdfFormats";
+import { EkagraTaxInvoiceLayout, ClassicInvoiceLayout, LetterheadInvoiceLayout, CitySmileBillOfSupplyLayout } from "@/components/invoiceFormatLayouts";
+import { getLetterheadCompany, getLetterheadTitle, isLetterheadFormat, BILL_OF_SUPPLY_FORMAT, DEFAULT_INVOICE_PDF_FORMAT } from "@/lib/invoicePdfFormats";
+import { getBillCompany } from "@/lib/citySmileBill";
 import { usePermissions } from "@/hooks/usePermissions";
 import { settingsService } from "@/api/services/settings.service";
 import { customerBillingParts } from "@/lib/customerAutofill";
@@ -75,9 +76,11 @@ export function DocumentPreviewDialog({ open, onOpenChange, type, data }: Docume
   const isRudraverse = isRudraverseTenant(user?.email);
   const canUseBankDetails = canAccessBankDetails(user?.email);
   const bankDetail = canUseBankDetails ? data.bank_detail : null;
-  const showEkagraTaxInvoice = isInvoice && S.invPdfFormat === "ekagra_tax_invoice" && isEkagraUser(user?.email);
-  const showClassicInvoice = isInvoice && S.invPdfFormat === "classic_invoice";
-  const showLetterhead = isInvoice && isLetterheadFormat(S.invPdfFormat) && isEkagraUser(user?.email);
+  const invPdfFormat = S.invPdfFormat || DEFAULT_INVOICE_PDF_FORMAT;
+  const showBillOfSupply = isInvoice && invPdfFormat === BILL_OF_SUPPLY_FORMAT;
+  const showEkagraTaxInvoice = isInvoice && invPdfFormat === "ekagra_tax_invoice" && isEkagraUser(user?.email);
+  const showClassicInvoice = isInvoice && invPdfFormat === "classic_invoice";
+  const showLetterhead = isInvoice && isLetterheadFormat(invPdfFormat) && isEkagraUser(user?.email);
 
   const payments = paymentsData || [];
   const totalPaid = payments.reduce((sum: number, p: any) => sum + (Number(p.amount) || 0), 0);
@@ -349,10 +352,19 @@ export function DocumentPreviewDialog({ open, onOpenChange, type, data }: Docume
                 overflow: "hidden",
               }}
             >
-              {showLetterhead ? (
+              {showBillOfSupply ? (
+                // The list row only carries the customer's name; the full invoice
+                // has the patient details (UHID, age/gender, address, phone).
+                <CitySmileBillOfSupplyLayout
+                  data={{ ...data, ...((fullInvoice as any)?.data || fullInvoice || {}) }}
+                  company={getBillCompany((k) => S[k])}
+                  payments={payments}
+                  creditsApplied={creditsApplied}
+                />
+              ) : showLetterhead ? (
                 <LetterheadInvoiceLayout
                   data={data}
-                  title={getLetterheadTitle(data.document_type, S.invPdfFormat)}
+                  title={getLetterheadTitle(data.document_type, invPdfFormat)}
                   company={getLetterheadCompany((k) => S[k])}
                   bankDetail={bankDetail}
                 />

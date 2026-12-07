@@ -47,6 +47,16 @@ const clientSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    // Patient details printed on the Bill of Supply ("Age/Gender: 60 Years / F").
+    age: {
+      type: Number,
+      default: null,
+    },
+    gender: {
+      type: String,
+      enum: ["", "Male", "Female", "Other"],
+      default: "",
+    },
     pan_number: {
       type: String,
       trim: true,

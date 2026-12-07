@@ -117,6 +117,8 @@ const invoiceSchema = new mongoose.Schema(
         itemGroup: { type: String, trim: true, default: "" },
         itemHSN: { type: String, trim: true, default: "" },
         itemBatch: { type: String, trim: true, default: "" },
+        // Dental chart tooth numbers for the treatment, e.g. "11-16, 21-26".
+        tooth_no: { type: String, trim: true, default: "" },
         unit: { type: String, trim: true, default: "" },
         gstPercentage: { type: Number, default: 0 },
         // Added to (qty * rate) before GST — matches the Purchase module's

@@ -10,7 +10,11 @@ export interface InvoicePdfFormat {
   isAvailable: (email?: string | null) => boolean;
 }
 
+export const BILL_OF_SUPPLY_FORMAT = "city_smile_bill_of_supply";
+
 export const INVOICE_PDF_FORMATS: InvoicePdfFormat[] = [
+  // City Smile's exempt-healthcare bill (components/invoiceFormatLayouts.tsx).
+  { key: BILL_OF_SUPPLY_FORMAT, label: "Bill of Supply (City Smile)", isAvailable: () => true },
   { key: "generic", label: "Standard", isAvailable: () => true },
   { key: "classic_invoice", label: "Classic Invoice", isAvailable: () => true },
   { key: "ekagra_tax_invoice", label: "Tax Invoice (GST)", isAvailable: (email) => isEkagraUser(email) },
@@ -21,7 +25,8 @@ export const INVOICE_PDF_FORMATS: InvoicePdfFormat[] = [
 export const getAvailableInvoicePdfFormats = (email?: string | null): InvoicePdfFormat[] =>
   INVOICE_PDF_FORMATS.filter((f) => f.isAvailable(email));
 
-export const DEFAULT_INVOICE_PDF_FORMAT = "generic";
+// Used when Setup > Settings > Invoices > "Invoice PDF Format" was never saved.
+export const DEFAULT_INVOICE_PDF_FORMAT = BILL_OF_SUPPLY_FORMAT;
 
 export const LETTERHEAD_FORMATS = ["letterhead_invoice", "letterhead_proforma"];
 

@@ -23,6 +23,7 @@ const mapTemplate = (t) => {
     category: t.category,
     status: t.status,
     requiresImage: headerComponent?.format === "IMAGE",
+    requiresVideo: headerComponent?.format === "VIDEO",
     requiresDocument: headerComponent?.format === "DOCUMENT",
     headerFormat: headerComponent?.format || null,
     headerText: headerComponent?.format === "TEXT" ? headerComponent.text || "" : "",
@@ -83,8 +84,8 @@ const warmCache = (integration) => getMergedTemplates(integration, true).catch((
 // applies; the template shows up as PENDING here until Meta decides.
 //
 // Meta rejects any template whose body has {{n}} placeholders without example
-// values, so `bodyExamples[i]` is sent for {{i+1}}. An IMAGE header needs a
-// sample image uploaded first (see uploadHeaderSample) — `headerHandle`.
+// values, so `bodyExamples[i]` is sent for {{i+1}}. An IMAGE or VIDEO header
+// needs a sample file uploaded first (see uploadHeaderSample) — `headerHandle`.
 const createTemplate = async (
   integration,
   { name, category, language, body, header, footer, bodyExamples = [], headerType = "TEXT", headerHandle = null, headerExample = "" }
@@ -97,8 +98,8 @@ const createTemplate = async (
   }
   const components = [bodyComponent];
 
-  if (headerType === "IMAGE" && headerHandle) {
-    components.unshift({ type: "HEADER", format: "IMAGE", example: { header_handle: [headerHandle] } });
+  if ((headerType === "IMAGE" || headerType === "VIDEO") && headerHandle) {
+    components.unshift({ type: "HEADER", format: headerType, example: { header_handle: [headerHandle] } });
   } else if (header) {
     const headerComponent = { type: "HEADER", format: "TEXT", text: header };
     if (/\{\{1\}\}/.test(header)) headerComponent.example = { header_text: [String(headerExample || "Sample").trim()] };
@@ -123,9 +124,10 @@ const resolveAppId = async (integration) => {
   return res.data?.data?.app_id || null;
 };
 
-// Uploads a sample header image through Meta's Resumable Upload API and
-// returns the handle a template's IMAGE header example must reference. The
-// handle is only for Meta's review; every campaign still sends its own image.
+// Uploads a sample header image or video through Meta's Resumable Upload API
+// and returns the handle a template's IMAGE/VIDEO header example must
+// reference. The handle is only for Meta's review; every campaign still sends
+// its own image or video.
 const uploadHeaderSample = async (integration, file) => {
   const appId = await resolveAppId(integration);
   if (!appId) throw new Error("Could not find the Meta App ID for this number. Add it under Connect > Update Token.");
@@ -139,7 +141,7 @@ const uploadHeaderSample = async (integration, file) => {
     },
   });
   const uploadId = session.data?.id;
-  if (!uploadId) throw new Error("Meta did not start the image upload");
+  if (!uploadId) throw new Error("Meta did not start the header file upload");
 
   const uploaded = await axios.post(`https://graph.facebook.com/${GRAPH_VERSION}/${uploadId}`, file.buffer, {
     headers: {
@@ -148,9 +150,33 @@ const uploadHeaderSample = async (integration, file) => {
       "Content-Type": file.mimetype || "image/jpeg",
     },
     maxBodyLength: Infinity,
+    maxContentLength: Infinity,
   });
-  if (!uploaded.data?.h) throw new Error("Meta did not return an image handle");
+  if (!uploaded.data?.h) throw new Error("Meta did not return a header file handle");
   return uploaded.data.h;
 };
 
-module.exports = { getMergedTemplates, warmCache, createTemplate, uploadHeaderSample };
+// Meta's limits for a template's media header.
+const HEADER_MEDIA_RULES = {
+  image: { mime: /^image\/(jpeg|png)$/, maxBytes: 5 * 1024 * 1024, label: "header image", formats: "a JPG or PNG", maxLabel: "5 MB" },
+  video: { mime: /^video\/mp4$/, maxBytes: 16 * 1024 * 1024, label: "header video", formats: "an MP4 video", maxLabel: "16 MB" },
+};
+
+// "image", "video" or null: what a template's header needs at send time.
+const headerMediaType = (template) => {
+  if (template?.requiresVideo) return "video";
+  if (template?.requiresImage) return "image";
+  return null;
+};
+
+// Error text when `file` is not a valid header for `mediaType`, else null.
+const headerFileError = (mediaType, file) => {
+  const rule = HEADER_MEDIA_RULES[mediaType];
+  if (!rule) return null;
+  if (!file) return `This template needs a ${rule.label}`;
+  if (!rule.mime.test(file.mimetype || "")) return `The ${rule.label} must be ${rule.formats}`;
+  if ((file.size || file.buffer?.length || 0) > rule.maxBytes) return `The ${rule.label} must be ${rule.maxLabel} or smaller`;
+  return null;
+};
+
+module.exports = { getMergedTemplates, warmCache, createTemplate, uploadHeaderSample, headerMediaType, headerFileError };

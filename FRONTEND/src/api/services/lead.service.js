@@ -5,6 +5,9 @@ export const leadService = {
   getAll: (params) => apiClient.get('/leads', params ? { params } : undefined),
   
   getById: (id) => apiClient.get(`/leads/${id}`),
+
+  // WhatsApp messages with this lead's number (read-only, oldest first).
+  getWhatsAppMessages: (id) => apiClient.get(`/leads/${id}/whatsapp-messages`),
   
   create: (data) => apiClient.post('/leads', data),
   

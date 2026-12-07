@@ -24,6 +24,9 @@ const GST_STATE_CODES: Record<string, string> = {
   "puducherry": "34", "andaman and nicobar islands": "35", "telangana": "36", "andhra pradesh": "37",
   "ladakh": "38",
 };
+/** Two-digit GST state code for a state name ("Gujarat" -> "24"), or "". */
+export const getGstStateCode = (state?: string): string => (state ? GST_STATE_CODES[state.trim().toLowerCase()] || "" : "");
+
 export const getPlaceOfSupply = (state?: string): string => {
   if (!state) return "—";
   const code = GST_STATE_CODES[state.trim().toLowerCase()];

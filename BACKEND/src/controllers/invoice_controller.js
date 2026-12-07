@@ -40,7 +40,7 @@ const INVOICE_FIELDS = [
 ];
 const ITEM_FIELDS = [
   "description", "long_description", "qty", "rate", "tax", "tax_name", "itemGroup",
-  "itemHSN", "itemBatch", "unit", "gstPercentage", "freight_charge", "amount",
+  "itemHSN", "itemBatch", "tooth_no", "unit", "gstPercentage", "freight_charge", "amount",
 ];
 const pickFields = (obj, fields) =>
   Object.fromEntries(fields.filter((k) => obj[k] !== undefined && obj[k] !== "").map((k) => [k, obj[k]]));
@@ -382,7 +382,7 @@ const getInvoiceById = async (req, res) => {
     await markOverdue({ _id: req.params.id, ...invoiceScope(req) });
     const invoice = await Invoice.findOne({ _id: req.params.id, ...invoiceScope(req) })
       .populate("created_by", "firstname lastname")
-      .populate("client", "company contact_person email phonenumber address city state zip country billing_street billing_city billing_state billing_zip billing_country gst_number pan_number vat")
+      .populate("client", "company contact_person customer_reference age gender email phonenumber address city state zip country billing_street billing_city billing_state billing_zip billing_country gst_number pan_number vat")
       .populate("project", "name")
       .populate({ path: "bank_detail", populate: { path: "branch" } });
     if (!invoice) return res.status(404).json({ message: "Invoice not found" });

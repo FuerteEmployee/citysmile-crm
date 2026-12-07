@@ -2,6 +2,7 @@ const Lead = require("../models/Lead");
 const LeadStatus = require("../models/LeadStatus");
 const LeadSource = require("../models/LeadSource");
 const Staff = require("../models/Staff");
+const WhatsAppInbox = require("../models/WhatsAppInbox");
 const CustomFieldService = require("../services/CustomFieldService");
 const { logActivity } = require("../services/ActivityLogService");
 const { readSettings, isOn, isAdminUser } = require("../utils/tenantSettings");
@@ -205,6 +206,45 @@ const getLeadById = async (req, res) => {
     const leadObj = lead.toObject();
     leadObj.custom_fields = await CustomFieldService.getValues(lead._id, "leads");
     res.json(leadObj);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// The WhatsApp messages exchanged with a lead's number, oldest first — e.g.
+// the answers a customer typed after a Click-to-WhatsApp ad. Same access rule
+// as viewing the lead itself, and read-only: unlike opening the thread in the
+// Inbox it never marks messages as read.
+const LEAD_WHATSAPP_MESSAGE_LIMIT = 200;
+const getLeadWhatsAppMessages = async (req, res) => {
+  try {
+    const query = { _id: req.params.id };
+    if (!req.user?.is_superadmin) query.tenant_id = req.user?.tenant_id;
+    applyOwnScope(req, query);
+    const lead = await Lead.findOne(query).select("tenant_id phonenumber phone_last10 campaign");
+    if (!lead) return res.status(404).json({ message: "Lead not found" });
+
+    // Inbox threads are keyed on the number's last 10 digits.
+    const mobile = lead.phone_last10 || String(lead.phonenumber || "").replace(/\D/g, "").slice(-10);
+    const or = [{ lead_id: lead._id }];
+    if (mobile.length === 10) or.push({ mobile });
+
+    const filter ={ tenant_id: lead.tenant_id, $or: or };
+    const [rows, total] = await Promise.all([
+      WhatsAppInbox.find(filter)
+        .sort({ received_at: -1 })
+        .limit(LEAD_WHATSAPP_MESSAGE_LIMIT)
+        .select("direction message msg_type media_url received_at delivery_status auto_replied")
+        .lean(),
+      WhatsAppInbox.countDocuments(filter),
+    ]);
+
+    res.json({
+      data: rows.reverse(),
+      total,
+      mobile: mobile.length === 10 ? mobile : null,
+      campaign: lead.campaign || "",
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -885,4 +925,4 @@ const bulkConvertToCustomer = async (req, res) => {
   }
 };
 
-module.exports = { getLeads, getLeadById, createLead, updateLead, updateLeadStatus, deleteLead, importLeads, convertToCustomer, markAsLost, markAsJunk, bulkDeleteLeads, bulkConvertToCustomer };
+module.exports = { getLeads, getLeadById, getLeadWhatsAppMessages, createLead, updateLead, updateLeadStatus, deleteLead, importLeads, convertToCustomer, markAsLost, markAsJunk, bulkDeleteLeads, bulkConvertToCustomer };

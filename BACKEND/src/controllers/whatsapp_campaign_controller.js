@@ -12,7 +12,19 @@ const {
   warmCache,
   createTemplate: createMetaTemplate,
   uploadHeaderSample,
+  headerMediaType,
+  headerFileError,
 } = require("../services/whatsapp_template_service");
+
+// The header file a campaign must carry for `template`: an error message, or
+// null when it is fine. A video is checked against Meta's MP4 / 16 MB rules;
+// an image keeps the old check (only that one is attached).
+const campaignHeaderError = (template, file) => {
+  const mediaType = headerMediaType(template);
+  if (mediaType === "video") return headerFileError("video", file);
+  if (mediaType === "image" && !file) return "This template requires a header image";
+  return null;
+};
 
 const RATE_LIMIT_DELAY_MS = 100;
 
@@ -44,10 +56,11 @@ const createTemplate = async (req, res) => {
       return res.status(400).json({ message: "Connect a WhatsApp number first (Connect tab)" });
     }
 
-    // JSON, or multipart when an IMAGE header sample is attached (field "image").
+    // JSON, or multipart when an IMAGE/VIDEO header sample is attached (field "image").
     const { category, language, body, header, footer, headerExample } = req.body;
     const name = String(req.body.name || "").trim().toLowerCase();
-    const headerType = req.body.headerType === "IMAGE" ? "IMAGE" : "TEXT";
+    const headerType = ["IMAGE", "VIDEO"].includes(req.body.headerType) ? req.body.headerType : "TEXT";
+    const mediaHeader = headerType !== "TEXT";
     let bodyExamples = req.body.bodyExamples || [];
     if (typeof bodyExamples === "string") bodyExamples = JSON.parse(bodyExamples);
 
@@ -57,15 +70,13 @@ const createTemplate = async (req, res) => {
     if (!/^[a-z0-9_]+$/.test(name)) {
       return res.status(400).json({ message: "Template name may only use small letters, numbers and _" });
     }
-    if (headerType === "IMAGE" && !req.file) {
-      return res.status(400).json({ message: "Choose a sample image for the image header" });
-    }
-    if (req.file && !/^image\/(jpeg|png)$/.test(req.file.mimetype || "")) {
-      return res.status(400).json({ message: "The header image must be a JPG or PNG" });
+    if (mediaHeader) {
+      const fileError = headerFileError(headerType.toLowerCase(), req.file);
+      if (fileError) return res.status(400).json({ message: fileError });
     }
 
     try {
-      const headerHandle = headerType === "IMAGE" ? await uploadHeaderSample(integration, req.file) : null;
+      const headerHandle = mediaHeader ? await uploadHeaderSample(integration, req.file) : null;
       await createMetaTemplate(integration, {
         name, category, language, body, header, footer, bodyExamples, headerType, headerHandle, headerExample,
       });
@@ -208,10 +219,10 @@ const createCampaign = async (req, res) => {
 
     const templates = await getMergedTemplates(integration);
     const template = templates.find((t) => t.id === templateId);
-    if (template?.requiresImage && !req.file) {
-      return res.status(400).json({ message: "This template requires a header image" });
-    }
+    const headerError = campaignHeaderError(template, req.file);
+    if (headerError) return res.status(400).json({ message: headerError });
 
+    // Holds the header image or video URL (the field name predates video).
     let imageMediaUrl = null;
     if (req.file) {
       const upload = require("../hrms/utils/cloudinary_config");
@@ -246,6 +257,17 @@ const updateCampaign = async (req, res) => {
     if (!campaign) return res.status(404).json({ message: "Campaign not found" });
     if (campaign.status === "InProgress") {
       return res.status(400).json({ message: "Cannot edit a campaign that is currently sending" });
+    }
+
+    // A new video file, or a switch to a video template, is checked like on create.
+    const nextTemplateId = templateId !== undefined ? templateId : campaign.template_id;
+    if (req.file || nextTemplateId !== campaign.template_id) {
+      const integration = await getActiveIntegration(req.user.tenant_id);
+      const template = (await getMergedTemplates(integration)).find((t) => t.id === nextTemplateId);
+      if (headerMediaType(template) === "video") {
+        const headerError = headerFileError("video", req.file);
+        if (headerError) return res.status(400).json({ message: headerError });
+      }
     }
 
     if (req.file) {
@@ -426,6 +448,7 @@ const processCampaignMessages = async (campaign, customers, integration) => {
   const templates = await getMergedTemplates(integration);
   const template = templates.find((t) => t.id === campaign.template_id);
   const variables = template?.variables || [];
+  const mediaType = headerMediaType(template) || "image";
 
   for (const customer of customers) {
     const fresh = await WhatsAppCampaign.findById(campaign._id).select("stop_requested");
@@ -439,7 +462,8 @@ const processCampaignMessages = async (campaign, customers, integration) => {
       campaign.template_id,
       bodyParams,
       campaign.image_media_url,
-      languageCode
+      languageCode,
+      mediaType
     );
 
     await WhatsAppCampaignLog.create({

@@ -25,7 +25,16 @@ const toWaNumber = (mobile) => {
   return digits;
 };
 
-const sendTemplateMessage = async (integration, mobile, template, bodyParams = [], imageUrl = null, languageCode = null) => {
+// `mediaUrl` fills an IMAGE or VIDEO header; `mediaType` says which ("image" | "video").
+const sendTemplateMessage = async (
+  integration,
+  mobile,
+  template,
+  bodyParams = [],
+  mediaUrl = null,
+  languageCode = null,
+  mediaType = "image"
+) => {
   const to = toWaNumber(mobile);
   if (!integration || !integration.is_live) {
     console.log(`[WA SAFE MODE] template "${template}" -> ${to}`, bodyParams);
@@ -33,8 +42,9 @@ const sendTemplateMessage = async (integration, mobile, template, bodyParams = [
   }
 
   const components = [];
-  if (imageUrl) {
-    components.push({ type: "header", parameters: [{ type: "image", image: { link: imageUrl } }] });
+  if (mediaUrl) {
+    const type = mediaType === "video" ? "video" : "image";
+    components.push({ type: "header", parameters: [{ type, [type]: { link: mediaUrl } }] });
   }
   if (bodyParams.length > 0) {
     components.push({

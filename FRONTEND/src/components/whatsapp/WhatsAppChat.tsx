@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { FileText, Loader2, Paperclip, Send, User, X } from "lucide-react";
+import { FileText, Loader2, Paperclip, Search, Send, User, X } from "lucide-react";
 
 import { whatsappInboxService } from "@/api/services/whatsappInbox.service";
 import { whatsappCampaignService } from "@/api/services/whatsappCampaign.service";
 import { useToast } from "@/hooks/use-toast";
+import { HEADER_MEDIA_RULES, headerFileError, headerMediaOf } from "@/lib/whatsappHeaderMedia";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,17 +41,20 @@ interface Template {
   label: string;
   body: string;
   requiresImage: boolean;
+  requiresVideo?: boolean;
   variables: { index: number; source: string }[];
 }
 
 interface Props {
   onUnreadChange?: (count: number) => void;
+  /** Conversation to open first (last 10 digits), e.g. from a lead's "Open in Inbox". */
+  initialMobile?: string | null;
 }
 
-export function WhatsAppChat({ onUnreadChange }: Props) {
+export function WhatsAppChat({ onUnreadChange, initialMobile }: Props) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [activeMobile, setActiveMobile] = useState<string | null>(null);
+  const [activeMobile, setActiveMobile] = useState<string | null>(initialMobile || null);
   const [draft, setDraft] = useState("");
   const [attachment, setAttachment] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -72,6 +76,20 @@ export function WhatsAppChat({ onUnreadChange }: Props) {
     onUnreadChange?.(totalUnread);
   }, [totalUnread, onUnreadChange]);
   const activeConversation = conversations.find((c) => c._id === activeMobile);
+
+  // Filters the conversation list by name, mobile number or last message.
+  const [search, setSearch] = useState("");
+  const searchTerm = search.trim().toLowerCase();
+  const searchDigits = searchTerm.replace(/\D/g, "");
+  const filteredConversations = searchTerm
+    ? conversations.filter(
+        (c) =>
+          (c.senderName || "").toLowerCase().includes(searchTerm) ||
+          (c.lastMessage || "").toLowerCase().includes(searchTerm) ||
+          c._id.toLowerCase().includes(searchTerm) ||
+          (searchDigits.length >= 3 && c._id.replace(/\D/g, "").includes(searchDigits))
+      )
+    : conversations;
 
   const { data: msgData } = useQuery({
     queryKey: ["whatsapp-conversation-messages", activeMobile],
@@ -97,6 +115,19 @@ export function WhatsAppChat({ onUnreadChange }: Props) {
   });
   const templates: Template[] = templatesData?.data || [];
   const selectedTemplate = templates.find((t) => t.id === templateId);
+  const headerMedia = headerMediaOf(selectedTemplate);
+
+  // Returns false (after a toast) when the file breaks Meta's rules.
+  const pickTemplateMedia = (file?: File | null) => {
+    if (!file || !headerMedia) return false;
+    const error = headerFileError(headerMedia, file);
+    if (error) {
+      toast({ title: error, variant: "destructive" });
+      return false;
+    }
+    setTemplateImage(file);
+    return true;
+  };
 
   useEffect(() => {
     const count = selectedTemplate?.variables?.length || 0;
@@ -135,7 +166,7 @@ export function WhatsAppChat({ onUnreadChange }: Props) {
 
   const templateMutation = useMutation({
     mutationFn: () => {
-      if (selectedTemplate?.requiresImage && templateImage) {
+      if (headerMedia && templateImage) {
         const fd = new FormData();
         fd.append("templateId", templateId);
         fd.append("bodyParams", JSON.stringify(params));
@@ -157,17 +188,40 @@ export function WhatsAppChat({ onUnreadChange }: Props) {
   const canSendTemplate =
     !!selectedTemplate &&
     params.every((p) => p.trim()) &&
-    (!selectedTemplate.requiresImage || !!templateImage) &&
+    (!headerMedia || !!templateImage) &&
     !templateMutation.isPending;
 
   return (
     <div className="grid grid-cols-[280px_1fr] gap-4 h-[520px]">
-      <div className="border rounded-md overflow-hidden">
-        <ScrollArea className="h-full">
+      <div className="border rounded-md overflow-hidden flex flex-col min-h-0">
+        <div className="p-2 border-b">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name, number, message…"
+              className="h-9 pl-8 pr-8"
+            />
+            {search && (
+              <button
+                type="button"
+                title="Clear search"
+                onClick={() => setSearch("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </div>
+        <ScrollArea className="flex-1 min-h-0">
           {conversations.length === 0 ? (
             <p className="text-sm text-muted-foreground p-4">No conversations yet</p>
+          ) : filteredConversations.length === 0 ? (
+            <p className="text-sm text-muted-foreground p-4">No conversations match "{search.trim()}"</p>
           ) : (
-            conversations.map((c) => (
+            filteredConversations.map((c) => (
               <button
                 key={c._id}
                 onClick={() => setActiveMobile(c._id)}
@@ -209,6 +263,8 @@ export function WhatsAppChat({ onUnreadChange }: Props) {
                           <a href={m.media_url} target="_blank" rel="noreferrer">
                             <img src={m.media_url} alt="" className="mb-1 max-h-48 rounded" />
                           </a>
+                        ) : m.msg_type === "video" ? (
+                          <video src={m.media_url} controls preload="metadata" className="mb-1 max-h-60 max-w-full rounded bg-black" />
                         ) : (
                           <a href={m.media_url} target="_blank" rel="noreferrer" className="mb-1 flex items-center gap-1 underline">
                             <FileText className="h-4 w-4" /> Attachment
@@ -293,10 +349,22 @@ export function WhatsAppChat({ onUnreadChange }: Props) {
                 <p className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap">{selectedTemplate.body}</p>
               )}
             </div>
-            {selectedTemplate?.requiresImage && (
+            {headerMedia && (
               <div>
-                <Label>Header image</Label>
-                <Input type="file" accept="image/jpeg,image/png" onChange={(e) => setTemplateImage(e.target.files?.[0] || null)} />
+                <Label>{HEADER_MEDIA_RULES[headerMedia].label}</Label>
+                <Input
+                  // Remounts when the template changes, so a stale file name is never shown.
+                  key={templateId}
+                  type="file"
+                  accept={HEADER_MEDIA_RULES[headerMedia].accept}
+                  onChange={(e) => {
+                    if (!pickTemplateMedia(e.target.files?.[0])) {
+                      setTemplateImage(null);
+                      e.target.value = "";
+                    }
+                  }}
+                />
+                <p className="text-xs text-muted-foreground mt-1">{HEADER_MEDIA_RULES[headerMedia].hint}</p>
               </div>
             )}
             {params.map((p, i) => (
