@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Play, Square, Edit2, Trash2, MessageCircle } from "lucide-react";
 
@@ -191,7 +192,10 @@ function CampaignsTab({ onOpenLogs }: { onOpenLogs: (status: string) => void }) 
 
 const WhatsAppMarketing = () => {
   const [unreadCount, setUnreadCount] = useState(0);
-  const [tab, setTab] = useState("campaigns");
+  // ?tab=inbox&mobile=<10 digits> (e.g. from a lead's "Open in Inbox") opens that conversation.
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState(searchParams.get("tab") || "campaigns");
+  const initialMobile = searchParams.get("mobile");
   const [logsFilter, setLogsFilter] = useState({ status: "all", n: 0 });
   const openLogs = (status: string) => {
     setLogsFilter((f) => ({ status, n: f.n + 1 }));
@@ -222,7 +226,7 @@ const WhatsAppMarketing = () => {
 
           <TabsContent value="campaigns"><CampaignsTab onOpenLogs={openLogs} /></TabsContent>
           <TabsContent value="templates"><TemplatesPanel /></TabsContent>
-          <TabsContent value="inbox"><WhatsAppChat onUnreadChange={setUnreadCount} /></TabsContent>
+          <TabsContent value="inbox"><WhatsAppChat onUnreadChange={setUnreadCount} initialMobile={initialMobile} /></TabsContent>
           <TabsContent value="logs"><WhatsAppLogs key={logsFilter.n} initialStatus={logsFilter.status} /></TabsContent>
           <TabsContent value="conditions"><TemplateConditionsPanel /></TabsContent>
           <TabsContent value="connect"><ConnectAccountPanel /></TabsContent>

@@ -143,6 +143,7 @@ export default function InvoiceCreate() {
     itemGroup: "",
     itemHSN: "",
     itemBatch: "",
+    tooth_no: "",
     gstPercentage: 0,
     freight_charge: 0,
     freight_percent: 1,
@@ -402,6 +403,7 @@ export default function InvoiceCreate() {
         itemGroup: item.itemGroup || "",
         itemHSN: item.itemHSN || "",
         itemBatch: item.itemBatch || "",
+        tooth_no: item.tooth_no || "",
         gstPercentage: item.gstPercentage || 0,
         unit: item.unit || "",
         freight_charge: item.freight_charge || 0,
@@ -507,6 +509,7 @@ export default function InvoiceCreate() {
       itemGroup: "",
       itemHSN: "",
       itemBatch: "",
+      tooth_no: "",
       gstPercentage: 0,
       freight_charge: 0,
       freight_percent: 1,
@@ -670,6 +673,7 @@ export default function InvoiceCreate() {
         itemGroup: item.itemGroup || "",
         itemHSN: item.itemHSN || "",
         itemBatch: item.itemBatch || "",
+        tooth_no: String(item.tooth_no || "").trim(),
         unit: item.unit || "",
         gstPercentage: Number(item.gstPercentage) || 0,
         freight_charge: Number(item.freight_charge) || 0,
@@ -1170,6 +1174,7 @@ export default function InvoiceCreate() {
                         itemGroup: item.group || "",
                         itemHSN: item.hsn_sac_code || "",
                         itemBatch: "",
+                        tooth_no: "",
                         gstPercentage: gstPct,
                         freight_charge: 0,
                         freight_percent: 1,
@@ -1195,6 +1200,7 @@ export default function InvoiceCreate() {
                     <TableHead className="text-left">Description</TableHead>
                     <TableHead className="text-left">Item Group</TableHead>
                     <TableHead className="text-left">HSN</TableHead>
+                    <TableHead className="text-left">Tooth No.</TableHead>
                     <TableHead className="text-left">Batch</TableHead>
                     <TableHead className="text-left">Qty</TableHead>
                     <TableHead className="text-left">Unit</TableHead>
@@ -1245,6 +1251,15 @@ export default function InvoiceCreate() {
                         placeholder="HSN"
                         value={newItem.itemHSN}
                         onChange={(e) => setNewItem(p => ({ ...p, itemHSN: e.target.value }))}
+                        className="h-10 rounded-xl border-border/50 bg-background shadow-sm text-xs font-bold"
+                        disableVoice
+                      />
+                    </TableCell>
+                    <TableCell className="align-top w-[150px]">
+                      <Input
+                        placeholder="e.g. 11-16, 21"
+                        value={newItem.tooth_no}
+                        onChange={(e) => setNewItem(p => ({ ...p, tooth_no: e.target.value }))}
                         className="h-10 rounded-xl border-border/50 bg-background shadow-sm text-xs font-bold"
                         disableVoice
                       />
@@ -1357,6 +1372,7 @@ export default function InvoiceCreate() {
                       <TableCell className="align-top text-muted-foreground leading-relaxed">{item.long_description}</TableCell>
                       <TableCell className="align-top font-medium text-muted-foreground">{item.itemGroup || "-"}</TableCell>
                       <TableCell className="align-top font-medium text-muted-foreground">{item.itemHSN || "-"}</TableCell>
+                      <TableCell className="align-top font-medium text-muted-foreground">{item.tooth_no || "-"}</TableCell>
                       <TableCell className="align-top font-medium text-muted-foreground">{item.itemBatch || "-"}</TableCell>
                       <TableCell className="align-top font-bold">{item.qty}</TableCell>
                       <TableCell className="align-top font-medium text-muted-foreground">{item.unit || "-"}</TableCell>
@@ -1606,6 +1622,15 @@ function AddItemModal({ open, onOpenChange, newItem, setNewItem, onAdd, taxes }:
               value={newItem.long_description}
               onChange={(e) => setNewItem((p: any) => ({ ...p, long_description: e.target.value }))}
               className="min-h-[100px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl font-medium resize-none p-4 focus-visible:ring-1 focus-visible:ring-primary/30"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label className="text-[10px] font-black uppercase text-slate-500 tracking-[0.2em]">Tooth No.</Label>
+            <Input
+              placeholder="e.g. 11,13,15 or 11-16, 21-26"
+              value={newItem.tooth_no}
+              onChange={(e) => setNewItem((p: any) => ({ ...p, tooth_no: e.target.value }))}
+              className="h-12 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl font-bold focus-visible:ring-1 focus-visible:ring-primary/30"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">

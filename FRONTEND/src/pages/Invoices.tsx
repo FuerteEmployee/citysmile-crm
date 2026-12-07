@@ -72,8 +72,9 @@ import { escapeHtml } from "@/lib/richText";
 import { canAccessBankDetails } from "@/lib/bankDetailsAccess";
 import { isEkagraUser } from "@/lib/ekagraTenant";
 import { renderToStaticMarkup } from "react-dom/server";
-import { EkagraTaxInvoiceLayout, ClassicInvoiceLayout, LetterheadInvoiceLayout } from "@/components/invoiceFormatLayouts";
-import { getLetterheadCompany, getLetterheadTitle, isLetterheadFormat } from "@/lib/invoicePdfFormats";
+import { EkagraTaxInvoiceLayout, ClassicInvoiceLayout, LetterheadInvoiceLayout, CitySmileBillOfSupplyLayout } from "@/components/invoiceFormatLayouts";
+import { getLetterheadCompany, getLetterheadTitle, isLetterheadFormat, BILL_OF_SUPPLY_FORMAT, DEFAULT_INVOICE_PDF_FORMAT } from "@/lib/invoicePdfFormats";
+import { getBillCompany } from "@/lib/citySmileBill";
 import { defaultPageSize } from "@/lib/tablePageSize";
 
 const INVOICE_IMPORT_COLUMNS: ImportColumn[] = [
@@ -395,8 +396,39 @@ const InvoiceDetailPanel = ({ invoice, onClose, onEdit, onView, isFullscreen, se
     `;
   };
 
+  const generateBillOfSupplyHtml = () => {
+    const markup = renderToStaticMarkup(
+      <CitySmileBillOfSupplyLayout
+        data={d}
+        company={getBillCompany((k) => getSetting(k, ""))}
+        payments={payments}
+        creditsApplied={Number(d.credits_applied) || 0}
+      />
+    );
+    return `
+      <html>
+        <head>
+          <meta charset="utf-8">
+          <title>Bill of Supply ${escapeHtml(invoiceNumber)}</title>
+          <style>
+            * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            body { margin: 0; padding: 16px; background: #fff; }
+            @media print {
+              body { padding: 0; }
+              @page { size: A4 portrait; margin: 0.8cm; }
+            }
+          </style>
+        </head>
+        <body>${markup}</body>
+      </html>
+    `;
+  };
+
   const generatePdfHtml = () => {
-    const pdfFormat = getSetting("invPdfFormat", "generic");
+    const pdfFormat = getSetting("invPdfFormat", DEFAULT_INVOICE_PDF_FORMAT) || DEFAULT_INVOICE_PDF_FORMAT;
+    if (pdfFormat === BILL_OF_SUPPLY_FORMAT) {
+      return generateBillOfSupplyHtml();
+    }
     if (isLetterheadFormat(pdfFormat) && isEkagraUser(user?.email)) {
       return generateLetterheadInvoiceHtml(pdfFormat);
     }

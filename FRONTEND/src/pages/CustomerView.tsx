@@ -34,7 +34,8 @@ import {
   Save,
   Check,
   Archive,
-  FilePlus
+  FilePlus,
+  Loader2
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { customerService } from "@/api/services/customer.service";
@@ -1774,6 +1775,26 @@ export default function CustomerView() {
                                   <div className="space-y-1.5">
                                     <Label className="text-xs text-muted-foreground uppercase">Website</Label>
                                     <Input name="website" value={formData.website || ""} onChange={handleFormChange} placeholder="Website URL" className="h-9" />
+                                  </div>
+                                </div>
+                                {/* Patient details printed on the Bill of Supply. */}
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                  <div className="space-y-1.5">
+                                    <Label className="text-xs text-muted-foreground uppercase">UHID / Customer Ref.</Label>
+                                    <Input name="customer_reference" value={formData.customer_reference || ""} onChange={handleFormChange} placeholder="e.g. 953066" className="h-9" />
+                                  </div>
+                                  <div className="space-y-1.5">
+                                    <Label className="text-xs text-muted-foreground uppercase">Age (Years)</Label>
+                                    <Input name="age" type="number" min={0} max={150} value={formData.age ?? ""} onChange={handleFormChange} placeholder="Age" className="h-9" />
+                                  </div>
+                                  <div className="space-y-1.5">
+                                    <Label className="text-xs text-muted-foreground uppercase">Gender</Label>
+                                    <SearchableSelect
+                                      placeholder="Gender"
+                                      options={[{ value: "Male", label: "Male" }, { value: "Female", label: "Female" }, { value: "Other", label: "Other" }]}
+                                      value={formData.gender || ""}
+                                      onValueChange={(val) => handleSelectChange("gender", val)}
+                                    />
                                   </div>
                                 </div>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

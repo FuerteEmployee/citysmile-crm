@@ -846,9 +846,9 @@ const Customers = () => {
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-2">
-                          <Label>Customer Reference</Label>
+                          <Label>Customer Reference (UHID)</Label>
                           <Input
-                            placeholder="Customer reference"
+                            placeholder="e.g. 953066"
                             value={newCustomer.customer_reference || ""}
                             onChange={(e) =>
                               setNewCustomer({ ...newCustomer, customer_reference: e.target.value })
@@ -863,6 +863,29 @@ const Customers = () => {
                             onChange={(e) =>
                               setNewCustomer({ ...newCustomer, contact_person: e.target.value })
                             }
+                          />
+                        </div>
+                      </div>
+                      {/* Patient details printed on the Bill of Supply. */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label>Age (Years)</Label>
+                          <Input
+                            type="number"
+                            min={0}
+                            max={150}
+                            placeholder="Age"
+                            value={newCustomer.age ?? ""}
+                            onChange={(e) => setNewCustomer({ ...newCustomer, age: e.target.value })}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Gender</Label>
+                          <SearchableSelect
+                            placeholder="Select gender"
+                            options={[{ value: "Male", label: "Male" }, { value: "Female", label: "Female" }, { value: "Other", label: "Other" }]}
+                            value={newCustomer.gender || ""}
+                            onValueChange={(val: any) => setNewCustomer({ ...newCustomer, gender: val })}
                           />
                         </div>
                       </div>

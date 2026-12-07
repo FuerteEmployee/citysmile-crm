@@ -115,6 +115,20 @@ function validateClientData(rawBody, { isCreate, existing = null } = {}) {
 
   if ("active" in data && typeof data.active !== "boolean") return { error: "Active must be true or false" };
 
+  // Patient age (whole years) and gender for the Bill of Supply.
+  if ("age" in data) {
+    if (isBlank(data.age)) data.age = null;
+    else {
+      const age = Number(data.age);
+      if (!Number.isInteger(age) || age < 0 || age > 150) return { error: "Age must be a whole number from 0 to 150" };
+      data.age = age;
+    }
+  }
+  if ("gender" in data) {
+    if (isBlank(data.gender)) data.gender = "";
+    else if (!["Male", "Female", "Other"].includes(data.gender)) return { error: "Gender must be Male, Female or Other" };
+  }
+
   // Reference fields: empty means "none"; anything else must be a well-formed id.
   for (const k of ["sales_person", "branch"]) {
     if (!(k in data)) continue;

@@ -6,6 +6,7 @@ import * as XLSX from "xlsx";
 import { whatsappCampaignService } from "@/api/services/whatsappCampaign.service";
 import { leadService } from "@/api/services/lead.service";
 import { useToast } from "@/hooks/use-toast";
+import { HEADER_MEDIA_RULES, headerFileError, headerMediaOf } from "@/lib/whatsappHeaderMedia";
 import { AudiencePicker } from "./AudiencePicker";
 
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ interface Template {
   label: string;
   body: string;
   requiresImage: boolean;
+  requiresVideo?: boolean;
   variables: { index: number; source: string }[];
 }
 
@@ -160,6 +162,22 @@ export function CampaignForm({ open, onOpenChange, campaign }: Props) {
   });
   const templates: Template[] = templatesData?.data || [];
   const selectedTemplate = templates.find((t) => t.id === templateId);
+  const headerMedia = headerMediaOf(selectedTemplate);
+
+  // An image picked for one template does not carry over to a video template.
+  useEffect(() => {
+    setImageFile((f) => (f && headerMedia && !headerFileError(headerMedia, f) ? f : null));
+  }, [headerMedia]);
+
+  const pickHeaderFile = (file?: File | null) => {
+    if (!file || !headerMedia) return;
+    const error = headerFileError(headerMedia, file);
+    if (error) {
+      toast({ title: error, variant: "destructive" });
+      return;
+    }
+    setImageFile(file);
+  };
 
   const { data: statusesRes } = useQuery({
     queryKey: ["lead-statuses"],
@@ -285,18 +303,22 @@ export function CampaignForm({ open, onOpenChange, campaign }: Props) {
             )}
           </div>
 
-          {selectedTemplate?.requiresImage && (
+          {headerMedia && (
             <div>
-              <Label>Header Image</Label>
+              <Label>{HEADER_MEDIA_RULES[headerMedia].label}</Label>
               <div className="flex items-center gap-2">
                 <label className="flex flex-1 items-center gap-2 border rounded-md px-3 py-2 cursor-pointer text-sm text-muted-foreground min-w-0">
                   <Upload className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{imageFile ? `${imageFile.name} — click to change` : "Choose an image"}</span>
+                  <span className="truncate">
+                    {imageFile
+                      ? `${imageFile.name} — click to change`
+                      : headerMedia === "video" ? "Choose an MP4 video" : "Choose an image"}
+                  </span>
                   <input
                     type="file"
-                    accept="image/jpeg,image/png"
+                    accept={HEADER_MEDIA_RULES[headerMedia].accept}
                     className="hidden"
-                    onChange={(e) => { setImageFile(e.target.files?.[0] || null); e.target.value = ""; }}
+                    onChange={(e) => { pickHeaderFile(e.target.files?.[0]); e.target.value = ""; }}
                   />
                 </label>
                 {imageFile && (
@@ -305,6 +327,7 @@ export function CampaignForm({ open, onOpenChange, campaign }: Props) {
                   </Button>
                 )}
               </div>
+              <p className="text-xs text-muted-foreground mt-1">{HEADER_MEDIA_RULES[headerMedia].hint}</p>
             </div>
           )}
 
