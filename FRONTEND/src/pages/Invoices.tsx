@@ -411,11 +411,14 @@ const InvoiceDetailPanel = ({ invoice, onClose, onEdit, onView, isFullscreen, se
           <meta charset="utf-8">
           <title>Bill of Supply ${escapeHtml(invoiceNumber)}</title>
           <style>
+            /* The layout carries the sample's 1.5 cm page margins itself, so
+               Download (body = 794px = A4 width) matches the sample exactly.
+               Printing moves those margins to @page so every page gets them. */
             * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-            body { margin: 0; padding: 16px; background: #fff; }
+            body { margin: 0; padding: 0; background: #fff; }
+            @page { size: A4 portrait; margin: 15mm; }
             @media print {
-              body { padding: 0; }
-              @page { size: A4 portrait; margin: 0.8cm; }
+              .csb-page { padding: 0 !important; }
             }
           </style>
         </head>

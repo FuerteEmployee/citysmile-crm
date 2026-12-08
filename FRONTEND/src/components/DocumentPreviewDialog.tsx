@@ -271,8 +271,9 @@ export function DocumentPreviewDialog({ open, onOpenChange, type, data }: Docume
     <style>
       *{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
       body{margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#111;background:#fff}
-      @page{size:${pdfPageSize};margin:12mm 14mm${pdfShowPageNumber ? ";@bottom-right{content:\"Page \" counter(page) \" of \" counter(pages);font-size:9px;color:#64748b}" : ""}}
+      @page{size:${showBillOfSupply ? "A4 portrait" : pdfPageSize};margin:${showBillOfSupply ? "15mm" : "12mm 14mm"}${pdfShowPageNumber ? ";@bottom-right{content:\"Page \" counter(page) \" of \" counter(pages);font-size:9px;color:#64748b}" : ""}}
       .no-print{display:none!important}
+      .csb-page{padding:0!important}
     </style>
     </head><body>${el.innerHTML}</body></html>`);
     doc.close();

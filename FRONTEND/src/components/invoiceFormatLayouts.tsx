@@ -365,73 +365,84 @@ export function CitySmileBillOfSupplyLayout({ data, company, payments = [], cred
   const declaration = String(data.terms || "").trim();
   const notes = String(data.notes || "").trim();
 
-  const HEAD = "#58524e";
-  const LINE = "#d6d3d1";
-  const font = "'DejaVu Sans', 'Segoe UI', Arial, Helvetica, sans-serif";
-  const th: CSSProperties = { background: HEAD, color: "#fff", fontWeight: 700, fontSize: "12px", padding: "6px 8px", textAlign: "left" };
-  const td: CSSProperties = { padding: "6px 8px", fontSize: "12px", borderBottom: `1px solid ${LINE}`, verticalAlign: "top" };
+  // Measured from the City Smile sample PDF (A4, 1.5 cm margins, 18 cm wide
+  // content): sizes in pt, column widths as % of the 18 cm content width.
+  const DARK = "#5b5654";
+  const LIGHT = "#d3d3d3";
+  const BAND = "#efeae7";
+  const font = "Verdana, 'DejaVu Sans', Geneva, sans-serif";
+  const box = `0.7pt solid ${DARK}`;
+  const base: CSSProperties = { fontSize: "8.5pt", lineHeight: "11pt" };
+  const small: CSSProperties = { fontSize: "7.5pt", lineHeight: "10pt" };
+  const th: CSSProperties = { ...base, background: DARK, color: "#fff", fontWeight: 700, padding: "3pt 6pt 2.65pt", textAlign: "left", verticalAlign: "top" };
+  const td: CSSProperties = { ...base, padding: "3pt 6pt 2.6pt", verticalAlign: "top", borderBottom: `0.4pt solid ${LIGHT}` };
+  const sum: CSSProperties = { ...base, fontWeight: 700, padding: "3pt 6pt 3.3pt", verticalAlign: "top" };
   const right: CSSProperties = { textAlign: "right" };
-  const sumLabel: CSSProperties = { ...td, fontWeight: 700 };
-  const sumValue: CSSProperties = { ...td, ...right, fontWeight: 700 };
-  const infoTd: CSSProperties = { padding: "4px 8px", fontSize: "12.5px", width: "50%" };
+  const infoTd: CSSProperties = { ...base, padding: "2pt 6pt", verticalAlign: "top" };
+  // The box border sits half inside the first/last row, so those rows give it back.
+  const infoFirst: CSSProperties = { ...infoTd, paddingTop: "1.3pt" };
+  const infoLast: CSSProperties = { ...infoTd, paddingBottom: "1.3pt" };
+  const table: CSSProperties = { width: "100%", borderCollapse: "collapse", tableLayout: "fixed" };
+  const para: CSSProperties = { ...base, padding: "0 6pt" };
 
   return (
-    <div style={{ fontFamily: font, color: "#111", background: "#fff", padding: "28px 32px", fontSize: "12px" }}>
+    <div className="csb-page" style={{ fontFamily: font, color: "#000", background: "#fff", padding: "42.5pt", ...base }}>
       {/* Letterhead */}
-      <table className="printable-table" style={{ width: "100%", borderCollapse: "collapse" }}>
+      <table className="printable-table" style={table}>
         <tbody>
           <tr>
-            <td style={{ verticalAlign: "top" }}>
-              <div style={{ fontSize: "21px", fontWeight: 700, letterSpacing: "0.3px", marginBottom: "4px" }}>{company.name}</div>
-              <div style={{ fontSize: "12.5px", lineHeight: 1.35 }}>{CITY_SMILE_BILL.tagline}</div>
-              {company.addressLines.map((l, i) => (
-                <div key={i} style={{ fontSize: "12.5px", lineHeight: 1.35 }}>{l}</div>
-              ))}
-              {company.phone && <div style={{ fontSize: "12.5px", lineHeight: 1.35 }}>Phone: {company.phone}</div>}
-              {company.gstin && <div style={{ fontSize: "12.5px", lineHeight: 1.35 }}>GSTIN: {company.gstin}</div>}
+            <td style={{ verticalAlign: "top", padding: "0 6pt" }}>
+              <div style={{ fontSize: "13pt", lineHeight: "15pt", fontWeight: 700, paddingTop: "7.2pt" }}>{company.name}</div>
+              <div style={{ ...base, paddingTop: "0.5pt" }}>{CITY_SMILE_BILL.tagline}</div>
+              {company.addressLines.map((l, i) => <div key={i} style={base}>{l}</div>)}
+              {company.phone && <div style={base}>Phone: {company.phone}</div>}
+              {company.gstin && <div style={base}>GSTIN: {company.gstin}</div>}
             </td>
-            <td style={{ verticalAlign: "top", textAlign: "right", whiteSpace: "nowrap" }}>
-              {CITY_SMILE_BILL.doctors.map((d) => (
-                <div key={d} style={{ fontSize: "12.5px", fontWeight: 700, lineHeight: 1.35 }}>{d}</div>
-              ))}
+            <td style={{ verticalAlign: "top", textAlign: "right", whiteSpace: "nowrap", padding: "6.5pt 6pt 0", width: "40%" }}>
+              {CITY_SMILE_BILL.doctors.map((d) => <div key={d} style={{ ...base, fontWeight: 700 }}>{d}</div>)}
             </td>
           </tr>
         </tbody>
       </table>
-      <div style={{ borderTop: `1.5px solid ${HEAD}`, margin: "10px 0 12px" }} />
+      <div style={{ borderTop: `1pt solid ${DARK}`, marginTop: "5.5pt" }} />
 
       {/* Title */}
-      <div style={{ textAlign: "center", marginBottom: "10px" }}>
-        <div style={{ fontSize: "20px", fontWeight: 700, letterSpacing: "0.5px" }}>BILL OF SUPPLY</div>
-        <div style={{ fontSize: "12.5px" }}>(Exempt healthcare service – no GST charged)</div>
+      <div style={{ textAlign: "center", paddingTop: "6pt" }}>
+        <div style={{ fontSize: "13pt", lineHeight: "15pt", fontWeight: 700 }}>BILL OF SUPPLY</div>
+        <div style={{ ...base, paddingTop: "0.5pt" }}>(Exempt healthcare service – no GST charged)</div>
       </div>
 
       {/* Patient + bill details */}
-      <table className="printable-table" style={{ width: "100%", borderCollapse: "collapse", border: `1px solid ${HEAD}`, marginBottom: "12px" }}>
+      <table className="printable-table" style={{ ...table, border: box, marginTop: "8pt" }}>
+        <colgroup><col style={{ width: "52.78%" }} /><col style={{ width: "47.22%" }} /></colgroup>
         <tbody>
-          <tr><td style={infoTd}>Patient Name: {patientName}</td><td style={infoTd}>Bill No.: {data.number || "-"}</td></tr>
+          <tr><td style={infoFirst}>Patient Name: {patientName}</td><td style={infoFirst}>Bill No.: {data.number || "-"}</td></tr>
           <tr><td style={infoTd}>UHID: {uhid}</td><td style={infoTd}>Bill Date: {dmy(data.date)}</td></tr>
           <tr><td style={infoTd}>Age/Gender: {ageGender}</td><td style={infoTd}>Contact: {contact}</td></tr>
-          <tr><td style={infoTd}>Address: {address}</td><td style={infoTd}>Place of Supply: {placeOfSupply}</td></tr>
+          <tr><td style={infoLast}>Address: {address}</td><td style={infoLast}>Place of Supply: {placeOfSupply}</td></tr>
         </tbody>
       </table>
 
       {/* Treatments */}
-      <table className="printable-table" style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", border: `1px solid ${HEAD}` }}>
+      <table className="printable-table" style={{ ...table, border: box, marginTop: "8pt" }}>
+        <colgroup>
+          <col style={{ width: "8.33%" }} /><col style={{ width: "25.56%" }} /><col style={{ width: "7.22%" }} />
+          <col style={{ width: "19.44%" }} /><col style={{ width: "7.22%" }} /><col style={{ width: "16.67%" }} /><col style={{ width: "15.56%" }} />
+        </colgroup>
         <thead>
           <tr>
-            <th style={{ ...th, width: "8%" }}>S.No.</th>
-            <th style={{ ...th, width: "27%" }}>Treatment</th>
-            <th style={{ ...th, width: "8%" }}>SAC</th>
-            <th style={{ ...th, width: "18%" }}>Tooth No.</th>
-            <th style={{ ...th, width: "7%", textAlign: "center" }}>Qty</th>
-            <th style={{ ...th, width: "15%", ...right }}>Rate (₹)</th>
-            <th style={{ ...th, width: "17%", ...right }}>Amount (₹)</th>
+            <th style={th}>S.No.</th>
+            <th style={th}>Treatment</th>
+            <th style={th}>SAC</th>
+            <th style={th}>Tooth No.</th>
+            <th style={{ ...th, ...right }}>Qty</th>
+            <th style={{ ...th, ...right }}>Rate (₹)</th>
+            <th style={{ ...th, ...right }}>Amount (₹)</th>
           </tr>
         </thead>
         <tbody>
           {items.length === 0 && (
-            <tr><td colSpan={7} style={{ ...td, textAlign: "center", color: "#78716c" }}>No treatments added.</td></tr>
+            <tr><td colSpan={7} style={{ ...td, textAlign: "center" }}>No treatments added.</td></tr>
           )}
           {items.map((item, i) => {
             const qty = Number(item.qty ?? item.quantity ?? 0);
@@ -442,80 +453,63 @@ export function CitySmileBillOfSupplyLayout({ data, company, payments = [], cred
                 <td style={td}>{i + 1}</td>
                 <td style={{ ...td, wordBreak: "break-word" }}>
                   <div>{item.description || item.name || "-"}</div>
-                  {item.long_description && (
-                    <div style={{ fontSize: "10.5px", color: "#57534e", marginTop: "2px", whiteSpace: "pre-wrap" }}>{item.long_description}</div>
-                  )}
+                  {item.long_description && <div style={{ ...small, color: "#444", whiteSpace: "pre-wrap" }}>{item.long_description}</div>}
                 </td>
                 <td style={td}>{item.itemHSN || CITY_SMILE_BILL.defaultSac}</td>
-                <td style={{ ...td, fontSize: "11px", wordBreak: "break-word" }}>{item.tooth_no || "–"}</td>
-                <td style={{ ...td, textAlign: "center" }}>{qtyText(qty)}</td>
+                <td style={{ ...td, ...small, wordBreak: "break-word" }}>{item.tooth_no || "–"}</td>
+                <td style={{ ...td, ...right }}>{qtyText(qty)}</td>
                 <td style={{ ...td, ...right }}>{money(rate)}</td>
                 <td style={{ ...td, ...right }}>{money(amount)}</td>
               </tr>
             );
           })}
-          <tr>
-            <td colSpan={4} style={{ ...td, borderBottom: "none" }}></td>
-            <td colSpan={2} style={sumLabel}>Sub Total</td>
-            <td style={sumValue}>{money(subtotal)}</td>
-          </tr>
-          {freight > 0 && (
-            <tr>
-              <td colSpan={4} style={{ ...td, borderBottom: "none" }}></td>
-              <td colSpan={2} style={sumLabel}>Freight</td>
-              <td style={sumValue}>{money(freight)}</td>
+          {[
+            { label: "Sub Total", value: money(subtotal), show: true },
+            { label: "Freight", value: money(freight), show: freight > 0 },
+            { label: "GST", value: money(gst), show: true },
+            { label: "Discount", value: discount > 0 ? `-${money(discount)}` : money(0), show: true },
+            { label: "Adjustment", value: money(adjustment), show: adjustment !== 0 },
+          ].filter((r) => r.show).map((r) => (
+            <tr key={r.label}>
+              <td colSpan={5} style={sum}></td>
+              <td style={sum}>{r.label}</td>
+              <td style={{ ...sum, ...right }}>{r.value}</td>
             </tr>
-          )}
-          <tr>
-            <td colSpan={4} style={{ ...td, borderBottom: "none" }}></td>
-            <td colSpan={2} style={sumLabel}>GST</td>
-            <td style={sumValue}>{money(gst)}</td>
-          </tr>
-          <tr>
-            <td colSpan={4} style={{ ...td, borderBottom: "none" }}></td>
-            <td colSpan={2} style={sumLabel}>Discount</td>
-            <td style={sumValue}>{discount > 0 ? `-${money(discount)}` : money(0)}</td>
-          </tr>
-          {adjustment !== 0 && (
-            <tr>
-              <td colSpan={4} style={{ ...td, borderBottom: "none" }}></td>
-              <td colSpan={2} style={sumLabel}>Adjustment</td>
-              <td style={sumValue}>{money(adjustment)}</td>
-            </tr>
-          )}
-          <tr style={{ background: "#efebe8" }}>
-            <td colSpan={4} style={{ ...td, borderBottom: "none" }}></td>
-            <td colSpan={2} style={{ ...sumLabel, borderBottom: "none" }}>Total Bill</td>
-            <td style={{ ...sumValue, borderBottom: "none" }}>{money(total)}</td>
+          ))}
+          <tr style={{ background: BAND }}>
+            <td colSpan={5} style={sum}></td>
+            <td style={sum}>Total Bill</td>
+            <td style={{ ...sum, ...right }}>{money(total)}</td>
           </tr>
         </tbody>
       </table>
 
-      <div style={{ fontSize: "12.5px", margin: "8px 8px 14px" }}>
-        Amount in words: Rupees {amountInWords(total, { amountToWordsLower: false })}
-      </div>
+      <div style={{ ...para, marginTop: "3pt" }}>Amount in words: Rupees {amountInWords(total, { amountToWordsLower: false })}</div>
 
       {notes && (
-        <div style={{ margin: "0 8px 14px", fontSize: "12px" }}>
-          <div style={{ fontWeight: 700, marginBottom: "2px" }}>Notes</div>
-          <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.45 }}>{notes}</div>
+        <div style={{ ...para, marginTop: "8pt" }}>
+          <div>Notes</div>
+          <div style={{ whiteSpace: "pre-wrap" }}>{notes}</div>
         </div>
       )}
 
       {/* Payments */}
-      <div style={{ fontSize: "12.5px", margin: "0 8px 4px" }}>Payment Details</div>
-      <table className="printable-table" style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", border: `1px solid ${HEAD}` }}>
+      <div style={{ ...para, marginTop: "8pt" }}>Payment Details</div>
+      <table className="printable-table" style={{ ...table, border: box, marginTop: "3pt" }}>
+        <colgroup>
+          <col style={{ width: "8.33%" }} /><col style={{ width: "22.22%" }} /><col style={{ width: "44.45%" }} /><col style={{ width: "25%" }} />
+        </colgroup>
         <thead>
           <tr>
-            <th style={{ ...th, width: "8%" }}>S.No.</th>
-            <th style={{ ...th, width: "22%" }}>Date</th>
-            <th style={{ ...th, width: "40%" }}>Payment Mode</th>
-            <th style={{ ...th, width: "30%", ...right }}>Payment (₹)</th>
+            <th style={th}>S.No.</th>
+            <th style={th}>Date</th>
+            <th style={th}>Payment Mode</th>
+            <th style={{ ...th, ...right }}>Payment (₹)</th>
           </tr>
         </thead>
         <tbody>
           {sortedPayments.length === 0 && (
-            <tr><td colSpan={4} style={{ ...td, textAlign: "center", color: "#78716c" }}>No payment received yet.</td></tr>
+            <tr><td colSpan={4} style={{ ...td, textAlign: "center" }}>No payment received yet.</td></tr>
           )}
           {sortedPayments.map((p, i) => (
             <tr key={p._id || i}>
@@ -525,58 +519,48 @@ export function CitySmileBillOfSupplyLayout({ data, company, payments = [], cred
               <td style={{ ...td, ...right }}>{money(Number(p.amount) || 0)}</td>
             </tr>
           ))}
-          <tr>
-            <td colSpan={2} style={{ ...td, borderBottom: "none" }}></td>
-            <td style={sumLabel}>Total Bill</td>
-            <td style={sumValue}>{money(total)}</td>
-          </tr>
-          <tr>
-            <td colSpan={2} style={{ ...td, borderBottom: "none" }}></td>
-            <td style={sumLabel}>Total Paid</td>
-            <td style={sumValue}>{money(totalPaid)}</td>
-          </tr>
-          {credits > 0 && (
-            <tr>
-              <td colSpan={2} style={{ ...td, borderBottom: "none" }}></td>
-              <td style={sumLabel}>Credits Applied</td>
-              <td style={sumValue}>{money(credits)}</td>
+          {[
+            { label: "Total Bill", value: money(total), show: true },
+            { label: "Total Paid", value: money(totalPaid), show: true },
+            { label: "Credits Applied", value: money(credits), show: credits > 0 },
+            { label: "Balance Pending", value: money(balance), show: true },
+          ].filter((r) => r.show).map((r) => (
+            <tr key={r.label}>
+              <td colSpan={2} style={sum}></td>
+              <td style={sum}>{r.label}</td>
+              <td style={{ ...sum, ...right }}>{r.value}</td>
             </tr>
-          )}
-          <tr>
-            <td colSpan={2} style={{ ...td, borderBottom: "none" }}></td>
-            <td style={{ ...sumLabel, borderBottom: "none" }}>Balance Pending</td>
-            <td style={{ ...sumValue, borderBottom: "none" }}>{money(balance)}</td>
-          </tr>
+          ))}
         </tbody>
       </table>
 
       {/* Declaration + signatory */}
-      <div style={{ borderTop: `1px solid ${HEAD}`, marginTop: "18px", paddingTop: "8px" }}>
-        <table className="printable-table" style={{ width: "100%", borderCollapse: "collapse" }}>
-          <tbody>
-            <tr>
-              <td style={{ verticalAlign: "top", width: "62%", fontSize: "11px", lineHeight: 1.4, paddingRight: "16px" }}>
-                <div style={{ fontSize: "12px" }}>Declaration</div>
-                {declaration ? (
-                  <div style={{ whiteSpace: "pre-wrap" }}>{declaration}</div>
-                ) : (
-                  CITY_SMILE_BILL.declaration.map((line, i) => <div key={i}>{i + 1}. {line}</div>)
-                )}
-              </td>
-              <td style={{ verticalAlign: "top", textAlign: "right", fontSize: "12px" }}>
-                <div style={{ fontWeight: 700 }}>For {company.name}</div>
-                {company.signatureUrl ? (
-                  <img src={company.signatureUrl} alt="Signature" style={{ maxHeight: "60px", maxWidth: "180px", objectFit: "contain", margin: "8px 0 4px", display: "inline-block" }} />
-                ) : (
-                  <div style={{ height: "40px" }} />
-                )}
-                <div>(Authorised Signatory)</div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <div style={{ fontSize: "11px", marginTop: "14px" }}>{CITY_SMILE_BILL.clinicTiming}</div>
-      </div>
+      <div style={{ borderTop: box, marginTop: "10pt" }} />
+      <table className="printable-table" style={{ ...table, marginTop: "6pt" }}>
+        <colgroup><col style={{ width: "61.11%" }} /><col style={{ width: "38.89%" }} /></colgroup>
+        <tbody>
+          <tr>
+            <td style={{ verticalAlign: "top", padding: "0 6pt" }}>
+              <div style={base}>Declaration</div>
+              {declaration ? (
+                <div style={{ ...small, whiteSpace: "pre-wrap" }}>{declaration}</div>
+              ) : (
+                CITY_SMILE_BILL.declaration.map((line, i) => <div key={i} style={small}>{i + 1}. {line}</div>)
+              )}
+            </td>
+            <td style={{ verticalAlign: "top", textAlign: "right", padding: "0 6pt" }}>
+              <div style={{ ...base, fontWeight: 700 }}>For {company.name}</div>
+              {company.signatureUrl ? (
+                <img src={company.signatureUrl} alt="Signature" style={{ maxHeight: "40pt", maxWidth: "140pt", objectFit: "contain", margin: "4pt 0", display: "inline-block" }} />
+              ) : (
+                <div style={{ height: "26pt" }} />
+              )}
+              <div style={base}>(Authorised Signatory)</div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div style={{ ...small, padding: "0 6pt", marginTop: "9pt" }}>{CITY_SMILE_BILL.clinicTiming}</div>
     </div>
   );
 }
