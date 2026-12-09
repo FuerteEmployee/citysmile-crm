@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, type CSSProperties } from "react";
 import { customerDetails } from "@/lib/customerAutofill";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
@@ -63,6 +63,32 @@ import { TableContainer, Table, TableHeader, TableBody, TableRow, TableHead, Tab
 import { useCurrency } from "@/context/CurrencyContext";
 import { useSettings } from "@/context/SettingsContext";
 import { hrmsbranchService } from "@/hrms/services/hrmsbranchService";
+
+// Column widths (px) of the invoice items table. The table is fixed-layout so
+// every input gets the whole column and typed values are not clipped.
+const ITEM_COL_WIDTHS = {
+  item: 230,
+  description: 260,
+  group: 170,
+  hsn: 120,
+  tooth: 150,
+  batch: 140,
+  qty: 90,
+  unit: 110,
+  rate: 130,
+  subtotal: 120,
+  freight: 120,
+  gst: 100,
+  tax: 180,
+  taxamt: 120,
+  amount: 130,
+  actions: 64,
+} as const;
+const ITEM_TABLE_MIN_WIDTH = Object.values(ITEM_COL_WIDTHS).reduce((a, b) => a + b, 0);
+const itemColStyle = (key: keyof typeof ITEM_COL_WIDTHS): CSSProperties => ({
+  width: ITEM_COL_WIDTHS[key],
+  minWidth: ITEM_COL_WIDTHS[key],
+});
 
 export default function InvoiceCreate() {
   const { clientId, id } = useParams();
@@ -1190,30 +1216,30 @@ export default function InvoiceCreate() {
 
             {/* Items Table */}
             <TableContainer>
-              <Table className="min-w-[1800px]">
+              <Table className="table-fixed" style={{ minWidth: ITEM_TABLE_MIN_WIDTH }}>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="text-left">
+                    <TableHead className="text-left" style={itemColStyle("item")}>
                       <span className="flex items-center gap-2">
                         <AlertCircle className="h-3.5 w-3.5" />
                         Item
                       </span>
                     </TableHead>
-                    <TableHead className="text-left">Description</TableHead>
-                    <TableHead className="text-left">Item Group</TableHead>
-                    <TableHead className="text-left">HSN</TableHead>
-                    <TableHead className="text-left">Tooth No.</TableHead>
-                    <TableHead className="text-left">Batch</TableHead>
-                    <TableHead className="text-left">Qty</TableHead>
-                    <TableHead className="text-left">Unit</TableHead>
-                    <TableHead className="text-left">Rate</TableHead>
-                    <TableHead className="text-left">Sub Total</TableHead>
-                    <TableHead className="text-left">Freight %</TableHead>
-                    <TableHead className="text-left">GST %</TableHead>
-                    <TableHead className="text-left">Tax</TableHead>
-                    <TableHead className="text-left">Tax Amount</TableHead>
-                    <TableHead className="text-left">Amount</TableHead>
-                    <TableHead className="text-right">
+                    <TableHead className="text-left" style={itemColStyle("description")}>Description</TableHead>
+                    <TableHead className="text-left" style={itemColStyle("group")}>Item Group</TableHead>
+                    <TableHead className="text-left" style={itemColStyle("hsn")}>HSN</TableHead>
+                    <TableHead className="text-left" style={itemColStyle("tooth")}>Tooth No.</TableHead>
+                    <TableHead className="text-left" style={itemColStyle("batch")}>Batch</TableHead>
+                    <TableHead className="text-left" style={itemColStyle("qty")}>Qty</TableHead>
+                    <TableHead className="text-left" style={itemColStyle("unit")}>Unit</TableHead>
+                    <TableHead className="text-left" style={itemColStyle("rate")}>Rate</TableHead>
+                    <TableHead className="text-left" style={itemColStyle("subtotal")}>Sub Total</TableHead>
+                    <TableHead className="text-left" style={itemColStyle("freight")}>Freight %</TableHead>
+                    <TableHead className="text-left" style={itemColStyle("gst")}>GST %</TableHead>
+                    <TableHead className="text-left" style={itemColStyle("tax")}>Tax</TableHead>
+                    <TableHead className="text-left" style={itemColStyle("taxamt")}>Tax Amount</TableHead>
+                    <TableHead className="text-left" style={itemColStyle("amount")}>Amount</TableHead>
+                    <TableHead className="text-right" style={itemColStyle("actions")}>
                       <Settings className="h-4 w-4 ml-auto opacity-50" />
                     </TableHead>
                   </TableRow>
@@ -1221,7 +1247,7 @@ export default function InvoiceCreate() {
                 <TableBody>
                   {/* New Item Input Row */}
                   <TableRow className="bg-primary/5 group">
-                    <TableCell className="align-top w-[250px]">
+                    <TableCell className="align-top px-2">
                       <Textarea 
                         placeholder="Description" 
                         className="min-h-[80px] rounded-xl border-border/50 bg-background shadow-sm text-xs font-medium resize-none"
@@ -1230,7 +1256,7 @@ export default function InvoiceCreate() {
                         disableVoice
                       />
                     </TableCell>
-                    <TableCell className="align-top">
+                    <TableCell className="align-top px-2">
                       <Textarea
                         placeholder="Long description"
                         className="min-h-[80px] rounded-xl border-border/50 bg-background shadow-sm text-xs font-medium resize-none"
@@ -1239,7 +1265,7 @@ export default function InvoiceCreate() {
                         disableVoice
                       />
                     </TableCell>
-                    <TableCell className="align-top w-[130px]">
+                    <TableCell className="align-top px-2">
                       <Input
                         placeholder="Item Group"
                         value={newItem.itemGroup}
@@ -1248,7 +1274,7 @@ export default function InvoiceCreate() {
                         disableVoice
                       />
                     </TableCell>
-                    <TableCell className="align-top w-[110px]">
+                    <TableCell className="align-top px-2">
                       <Input
                         placeholder="HSN"
                         value={newItem.itemHSN}
@@ -1257,7 +1283,7 @@ export default function InvoiceCreate() {
                         disableVoice
                       />
                     </TableCell>
-                    <TableCell className="align-top w-[150px]">
+                    <TableCell className="align-top px-2">
                       <Input
                         placeholder="e.g. 11-16, 21"
                         value={newItem.tooth_no}
@@ -1266,7 +1292,7 @@ export default function InvoiceCreate() {
                         disableVoice
                       />
                     </TableCell>
-                    <TableCell className="align-top w-[110px]">
+                    <TableCell className="align-top px-2">
                       <Input
                         placeholder="Batch"
                         value={newItem.itemBatch}
@@ -1275,7 +1301,7 @@ export default function InvoiceCreate() {
                         disableVoice
                       />
                     </TableCell>
-                    <TableCell className="align-top w-[100px]">
+                    <TableCell className="align-top px-2">
                       <Input
                         type="number"
                         value={newItem.qty}
@@ -1284,7 +1310,7 @@ export default function InvoiceCreate() {
                         disableVoice
                       />
                     </TableCell>
-                    <TableCell className="align-top w-[100px]">
+                    <TableCell className="align-top px-2">
                       <Input
                         placeholder="Unit"
                         value={newItem.unit}
@@ -1293,7 +1319,7 @@ export default function InvoiceCreate() {
                         disableVoice
                       />
                     </TableCell>
-                    <TableCell className="align-top w-[150px]">
+                    <TableCell className="align-top px-2">
                       <Input
                         placeholder="Rate"
                         type="number"
@@ -1303,10 +1329,10 @@ export default function InvoiceCreate() {
                         disableVoice
                       />
                     </TableCell>
-                    <TableCell className="align-top w-[110px] font-bold text-muted-foreground">
+                    <TableCell className="align-top px-2 font-bold text-muted-foreground">
                       {formatDocAmount(newItem.qty * newItem.rate)}
                     </TableCell>
-                    <TableCell className="align-top w-[130px]">
+                    <TableCell className="align-top px-2">
                       <Input
                         placeholder="Freight %"
                         type="number"
@@ -1317,7 +1343,7 @@ export default function InvoiceCreate() {
                       />
                       <p className="text-[10px] text-muted-foreground mt-1">= {formatDocAmount(newItem.freight_charge)}</p>
                     </TableCell>
-                    <TableCell className="align-top w-[100px]">
+                    <TableCell className="align-top px-2">
                       <Input
                         type="number"
                         placeholder="GST %"
@@ -1327,7 +1353,7 @@ export default function InvoiceCreate() {
                         disableVoice
                       />
                     </TableCell>
-                    <TableCell className="align-top w-[180px]">
+                    <TableCell className="align-top px-2">
                       <Select value={newItem.tax} onValueChange={(v) => setNewItem(p => ({ ...p, tax: v }))}>
                         <SelectTrigger className="h-10 rounded-xl bg-background border-border/50 shadow-sm text-xs font-bold">
                           <SelectValue placeholder="No Tax" />
@@ -1369,7 +1395,7 @@ export default function InvoiceCreate() {
                     const taxable = item.qty * item.rate + itemFreight;
                     const taxAmt = taxable * (taxRate / 100);
                     return (
-                    <TableRow key={item.id}>
+                    <TableRow key={item.id} className="[&>td]:break-words [&>td]:whitespace-normal">
                       <TableCell className="align-top font-bold">{item.description}</TableCell>
                       <TableCell className="align-top text-muted-foreground leading-relaxed">{item.long_description}</TableCell>
                       <TableCell className="align-top font-medium text-muted-foreground">{item.itemGroup || "-"}</TableCell>
