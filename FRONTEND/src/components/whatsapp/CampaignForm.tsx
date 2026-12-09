@@ -272,12 +272,12 @@ export function CampaignForm({ open, onOpenChange, campaign }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle>{isEdit ? "Edit Campaign" : "New WhatsApp Campaign"}</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-3">
+        <div className="space-y-3 min-w-0">
           <div>
             <Label>Campaign Name</Label>
             <Input value={name} onChange={(e) => setName(e.target.value)} />
@@ -291,15 +291,17 @@ export function CampaignForm({ open, onOpenChange, campaign }: Props) {
               </Button>
             </div>
             <Select value={templateId} onValueChange={setTemplateId}>
-              <SelectTrigger><SelectValue placeholder="Choose an approved template" /></SelectTrigger>
-              <SelectContent>
+              <SelectTrigger title={selectedTemplate?.label} className="min-w-0 [&>span]:min-w-0 [&>span]:text-left [&>span]:break-all">
+                <SelectValue placeholder="Choose an approved template" />
+              </SelectTrigger>
+              <SelectContent className="max-w-[var(--radix-select-trigger-width)]">
                 {templates.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>
+                  <SelectItem key={t.id} value={t.id} className="whitespace-normal break-words [overflow-wrap:anywhere]">{t.label}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
             {selectedTemplate && (
-              <p className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap">{selectedTemplate.body}</p>
+              <p className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-h-40 overflow-y-auto rounded-md bg-muted/40 p-2">{selectedTemplate.body}</p>
             )}
           </div>
 
@@ -366,7 +368,7 @@ export function CampaignForm({ open, onOpenChange, campaign }: Props) {
                       <Badge
                         key={s._id}
                         variant={leadStatusIds.includes(s._id) ? "default" : "outline"}
-                        className="cursor-pointer"
+                        className="cursor-pointer max-w-full whitespace-normal break-words [overflow-wrap:anywhere] text-left"
                         onClick={() => toggleIn(leadStatusIds, setLeadStatusIds, s._id)}
                       >
                         {s.name}
@@ -383,7 +385,7 @@ export function CampaignForm({ open, onOpenChange, campaign }: Props) {
                       <Badge
                         key={s._id}
                         variant={leadSourceIds.includes(s._id) ? "default" : "outline"}
-                        className="cursor-pointer"
+                        className="cursor-pointer max-w-full whitespace-normal break-words [overflow-wrap:anywhere] text-left"
                         onClick={() => toggleIn(leadSourceIds, setLeadSourceIds, s._id)}
                       >
                         {s.name}

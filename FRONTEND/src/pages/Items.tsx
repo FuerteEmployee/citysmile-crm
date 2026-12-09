@@ -43,6 +43,7 @@ import { TableContainer, Table, TableHeader, TableBody, TableRow, TableHead, Tab
 import { defaultPageSize } from "@/lib/tablePageSize";
 import { isProcurementTypesEnabled } from "@/lib/procurement";
 import { procurementService } from "@/api/services/procurement.service";
+import { itemGstPercent } from "@/components/ItemSelect";
 
 const ITEM_IMPORT_COLUMNS: ImportColumn[] = [
   { key: "Item Name", sample: "Laptop Stand", required: true, core: true },
@@ -124,6 +125,10 @@ const Items = () => {
     amount: "0",
     unit: "",
     group: "",
+    tooth_no: "",
+    batch: "",
+    freight_percent: "",
+    gst_percent: "",
     tax: "none",
     hsn_sac_code: "",
     cess_rate: "0",
@@ -140,6 +145,10 @@ const Items = () => {
     amount: "0",
     unit: "",
     group: "",
+    tooth_no: "",
+    batch: "",
+    freight_percent: "",
+    gst_percent: "",
     tax: "none",
     hsn_sac_code: "",
     cess_rate: "0",
@@ -232,6 +241,10 @@ const Items = () => {
         amount: "0",
         unit: "",
         group: "",
+        tooth_no: "",
+        batch: "",
+        freight_percent: "",
+        gst_percent: "",
         tax: "none",
         hsn_sac_code: "",
         cess_rate: "0",
@@ -452,6 +465,9 @@ const Items = () => {
       rate,
       amount: quantity * rate,
       cess_rate: numOr(form.cess_rate, 0),
+      // Blank = not set: the invoice row keeps its own default.
+      freight_percent: form.freight_percent === "" || form.freight_percent == null ? null : Number(form.freight_percent),
+      gst_percent: form.gst_percent === "" || form.gst_percent == null ? null : Number(form.gst_percent),
       tax: form.tax === "none" || !form.tax ? null : form.tax,
     };
   };
@@ -478,6 +494,10 @@ const Items = () => {
       numberError("Quantity", form.quantity) ||
       numberError("Rate", form.rate) ||
       numberError("Cess Rate", form.cess_rate, 100) ||
+      numberError("Freight %", form.freight_percent, 100) ||
+      numberError("GST %", form.gst_percent, 100) ||
+      ((form.tooth_no || "").length > 200 ? "Tooth No. must be 200 characters or less." : null) ||
+      ((form.batch || "").length > 100 ? "Batch must be 100 characters or less." : null) ||
       (form.hsn_sac_code && !/^(\d{4}|\d{6}|\d{8})$/.test(String(form.hsn_sac_code).trim()) ? "HSN/SAC Code must be 4, 6 or 8 digits." : null) ||
       ((form.unit || "").length > 50 ? "Unit must be 50 characters or less." : null) ||
       ((form.group || "").length > 100 ? "Group must be 100 characters or less." : null) ||
@@ -529,6 +549,10 @@ const Items = () => {
       amount: String(item.amount ?? ((item.quantity ?? 1) * (item.rate ?? 0))),
       unit: item.unit || "",
       group: item.group || "",
+      tooth_no: item.tooth_no || "",
+      batch: item.batch || "",
+      freight_percent: item.freight_percent ?? "",
+      gst_percent: item.gst_percent ?? "",
       tax: item.tax?._id || item.tax || "none",
       hsn_sac_code: item.hsn_sac_code || "",
       cess_rate: String(item.cess_rate ?? 0),
@@ -624,22 +648,18 @@ const Items = () => {
   const exportColumns = useMemo(() => {
     const cols = [
       { header: "Name", key: (i: any) => i.name || i.description },
-      { header: "Group", key: (i: any) => i.group || "-" },
       { header: "Description", key: (i: any) => i.long_description || "-" },
-      { header: "Quantity", key: (i: any) => i.quantity ?? 1 },
+      { header: "Item Group", key: (i: any) => i.group || "-" },
+      { header: "HSN", key: (i: any) => i.hsn_sac_code || "-" },
+      { header: "Tooth No.", key: (i: any) => i.tooth_no || "-" },
+      { header: "Batch", key: (i: any) => i.batch || "-" },
+      { header: "Qty", key: (i: any) => i.quantity ?? 1 },
+      { header: "Unit", key: (i: any) => i.unit || "-" },
       { header: "Rate", key: "rate" },
-      { header: "Amount", key: (i: any) => i.amount ?? ((i.quantity ?? 1) * (i.rate ?? 0)) },
-      { header: "Unit", key: (i: any) => i.unit || "item" },
-      { header: "Tax", key: (i: any) => i.tax ? (typeof i.tax === "object" ? `${i.tax.name} (${i.tax.taxrate}%)` : "Active Tax") : "-" },
-      { header: "HSN/SAC", key: (i: any) => i.hsn_sac_code || "-" },
-      {
-        header: "GST %",
-        key: (i: any) => {
-          const rate1 = typeof i.tax === "object" ? i.tax?.taxrate || 0 : 0;
-          const rate2 = typeof i.tax2 === "object" ? i.tax2?.taxrate || 0 : 0;
-          return rate1 + rate2;
-        },
-      },
+      { header: "Sub Total", key: (i: any) => i.amount ?? ((i.quantity ?? 1) * (i.rate ?? 0)) },
+      { header: "Freight %", key: (i: any) => i.freight_percent ?? "-" },
+      { header: "GST %", key: (i: any) => itemGstPercent(i) },
+      { header: "Tax", key: (i: any) => i.tax ? (typeof i.tax === "object" ? `${i.tax.name} (${i.tax.taxrate}%)` : "Active Tax") : "No Tax" },
     ];
     if (canUseBranch) {
       cols.push({ header: "Branch", key: (i: any) => (typeof i.branch === "object" ? (i.branch?.name || "-") : (i.branch || "-")) });
@@ -674,7 +694,7 @@ const Items = () => {
             <Dialog open={isCreateOpen} onOpenChange={(open) => {
               setIsCreateOpen(open);
               // discard unsaved values when closed without saving
-              if (!open) setCreateForm({ name: "", long_description: "", quantity: "1", rate: "0", amount: "0", unit: "", group: "", tax: "none", hsn_sac_code: "", cess_rate: "0", tax_inclusive: false, branch: "", custom_fields: {} });
+              if (!open) setCreateForm({ name: "", long_description: "", quantity: "1", rate: "0", amount: "0", unit: "", group: "", tooth_no: "", batch: "", freight_percent: "", gst_percent: "", tax: "none", hsn_sac_code: "", cess_rate: "0", tax_inclusive: false, branch: "", custom_fields: {} });
             }}>
               <DialogTrigger asChild>
                 <Button className="rounded-xl font-black gap-2 shadow-lg shadow-primary/20 px-6 h-11 uppercase text-xs tracking-widest">
@@ -909,6 +929,55 @@ const Items = () => {
                       />
                     </div>
                   </div>
+                  {/* Copied into the invoice row when this item is picked. */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-xs font-bold text-slate-700">Tooth No.</Label>
+                      <Input
+                        placeholder="e.g. 11-16, 21"
+                        value={createForm.tooth_no}
+                        onChange={(e) => setCreateForm((p: any) => ({ ...p, tooth_no: e.target.value }))}
+                        className="rounded-xl h-11 border-slate-200"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-xs font-bold text-slate-700">Batch</Label>
+                      <Input
+                        placeholder="e.g. B-01"
+                        value={createForm.batch}
+                        onChange={(e) => setCreateForm((p: any) => ({ ...p, batch: e.target.value }))}
+                        className="rounded-xl h-11 border-slate-200"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-xs font-bold text-slate-700">Freight %</Label>
+                      <Input
+                        type="number"
+                        placeholder="Invoice default (1)"
+                        min={0}
+                        max={100}
+                        step="any"
+                        value={createForm.freight_percent}
+                        onChange={(e) => setCreateForm((p: any) => ({ ...p, freight_percent: e.target.value }))}
+                        className="rounded-xl h-11 border-slate-200"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-xs font-bold text-slate-700">GST %</Label>
+                      <Input
+                        type="number"
+                        placeholder="From Tax Class"
+                        min={0}
+                        max={100}
+                        step="any"
+                        value={createForm.gst_percent}
+                        onChange={(e) => setCreateForm((p: any) => ({ ...p, gst_percent: e.target.value }))}
+                        className="rounded-xl h-11 border-slate-200"
+                      />
+                    </div>
+                  </div>
                   <div className="flex items-center gap-2">
                     <Checkbox
                       id="create-tax-inclusive"
@@ -1056,15 +1125,20 @@ const Items = () => {
                         onChange={handleSelectAll}
                       />
                     </TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Group</TableHead>
+                    {/* Same columns, in the same order, as the invoice items table. */}
+                    <TableHead>Item</TableHead>
                     <TableHead>Description</TableHead>
-                    <TableHead>Quantity</TableHead>
-                    <TableHead>Rate</TableHead>
-                    <TableHead>Amount</TableHead>
+                    <TableHead>Item Group</TableHead>
+                    <TableHead>HSN</TableHead>
+                    <TableHead>Tooth No.</TableHead>
+                    <TableHead>Batch</TableHead>
+                    <TableHead>Qty</TableHead>
                     <TableHead>Unit</TableHead>
+                    <TableHead>Rate</TableHead>
+                    <TableHead>Sub Total</TableHead>
+                    <TableHead>Freight %</TableHead>
+                    <TableHead>GST %</TableHead>
                     <TableHead>Tax</TableHead>
-                    <TableHead>HSN/SAC</TableHead>
                     {canUseBranch && <TableHead>Branch</TableHead>}
                     {tableCustomFields.map((cf: any) => (
                       <TableHead key={cf._id}>
@@ -1076,9 +1150,9 @@ const Items = () => {
                 </TableHeader>
                 <TableBody>
                   {isLoading ? (
-                    <SkeletonTableRows rows={6} colSpan={11 + (canUseBranch ? 1 : 0) + tableCustomFields.length} />
+                    <SkeletonTableRows rows={6} colSpan={15 + (canUseBranch ? 1 : 0) + tableCustomFields.length} />
                   ) : paginatedItems.length === 0 ? (
-                    <TableEmpty colSpan={11 + (canUseBranch ? 1 : 0) + tableCustomFields.length}>
+                    <TableEmpty colSpan={15 + (canUseBranch ? 1 : 0) + tableCustomFields.length}>
                         No database items found. Use "New Item" to populate the list.
                       </TableEmpty>
                   ) : (
@@ -1099,6 +1173,7 @@ const Items = () => {
                         <TableCell className="font-medium">
                           {item.name || item.description}
                         </TableCell>
+                        <TableCell className="text-muted-foreground max-w-xs truncate">{item.long_description || "-"}</TableCell>
                         <TableCell>
                           <div className="flex flex-col gap-1 items-start">
                             {item.procurementType && (
@@ -1122,26 +1197,29 @@ const Items = () => {
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className="text-muted-foreground max-w-xs truncate">{item.long_description || "-"}</TableCell>
-                        <TableCell>{item.quantity ?? 1}</TableCell>
-                        <TableCell>
+                        <TableCell>{item.hsn_sac_code || "-"}</TableCell>
+                        <TableCell className="whitespace-nowrap">{item.tooth_no || "-"}</TableCell>
+                        <TableCell>{item.batch || "-"}</TableCell>
+                        <TableCell className="font-semibold">{item.quantity ?? 1}</TableCell>
+                        <TableCell>{item.unit || "-"}</TableCell>
+                        <TableCell className="font-semibold whitespace-nowrap">
                           {symbol}{(item.rate || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                         </TableCell>
-                        <TableCell className="font-semibold">
+                        <TableCell className="whitespace-nowrap">
                           {symbol}{(item.amount ?? ((item.quantity ?? 1) * (item.rate ?? 0))).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                         </TableCell>
-                        <TableCell>{item.unit || "item"}</TableCell>
+                        <TableCell>{item.freight_percent ?? "-"}{item.freight_percent != null ? "%" : ""}</TableCell>
+                        <TableCell>{itemGstPercent(item)}%</TableCell>
                         <TableCell>
                           {item.tax ? (
-                            <Badge className="bg-emerald-500/10 text-emerald-700 border-none font-black text-[10px]">
+                            <Badge className="bg-emerald-500/10 text-emerald-700 border-none font-black text-[10px] whitespace-nowrap">
                               {typeof item.tax === "object" ? item.tax.name : "Active Tax"} (
                               {typeof item.tax === "object" ? item.tax.taxrate : item.rate_tax || 0}%)
                             </Badge>
                           ) : (
-                            <span className="text-slate-400 font-medium">-</span>
+                            <span className="text-slate-400 font-medium">No Tax</span>
                           )}
                         </TableCell>
-                        <TableCell>{item.hsn_sac_code || "-"}</TableCell>
                         {canUseBranch && (
                           <TableCell className="text-muted-foreground whitespace-nowrap">
                             {typeof item.branch === "object" ? (item.branch?.name || "-") : (item.branch || "-")}
@@ -1269,6 +1347,20 @@ const Items = () => {
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Cess Rate</p>
                     <p className="text-xs font-semibold text-foreground mt-0.5">{viewItem.cess_rate || 0}%</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Tooth No.</p>
+                    <p className="text-xs font-semibold text-foreground mt-0.5">{viewItem.tooth_no || "-"}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Batch</p>
+                    <p className="text-xs font-semibold text-foreground mt-0.5">{viewItem.batch || "-"}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Freight % / GST %</p>
+                    <p className="text-xs font-semibold text-foreground mt-0.5">
+                      {viewItem.freight_percent != null ? `${viewItem.freight_percent}%` : "-"} / {itemGstPercent(viewItem)}%
+                    </p>
                   </div>
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Pricing Mode</p>
@@ -1552,6 +1644,55 @@ const Items = () => {
                     step="any"
                     value={editForm.cess_rate}
                     onChange={(e) => setEditForm((p: any) => ({ ...p, cess_rate: e.target.value }))}
+                    className="rounded-xl h-11 border-slate-200"
+                  />
+                </div>
+              </div>
+              {/* Copied into the invoice row when this item is picked. */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold text-slate-700">Tooth No.</Label>
+                  <Input
+                    placeholder="e.g. 11-16, 21"
+                    value={editForm.tooth_no}
+                    onChange={(e) => setEditForm((p: any) => ({ ...p, tooth_no: e.target.value }))}
+                    className="rounded-xl h-11 border-slate-200"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold text-slate-700">Batch</Label>
+                  <Input
+                    placeholder="e.g. B-01"
+                    value={editForm.batch}
+                    onChange={(e) => setEditForm((p: any) => ({ ...p, batch: e.target.value }))}
+                    className="rounded-xl h-11 border-slate-200"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold text-slate-700">Freight %</Label>
+                  <Input
+                    type="number"
+                    placeholder="Invoice default (1)"
+                    min={0}
+                    max={100}
+                    step="any"
+                    value={editForm.freight_percent}
+                    onChange={(e) => setEditForm((p: any) => ({ ...p, freight_percent: e.target.value }))}
+                    className="rounded-xl h-11 border-slate-200"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold text-slate-700">GST %</Label>
+                  <Input
+                    type="number"
+                    placeholder="From Tax Class"
+                    min={0}
+                    max={100}
+                    step="any"
+                    value={editForm.gst_percent}
+                    onChange={(e) => setEditForm((p: any) => ({ ...p, gst_percent: e.target.value }))}
                     className="rounded-xl h-11 border-slate-200"
                   />
                 </div>

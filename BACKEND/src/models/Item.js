@@ -55,6 +55,13 @@ const itemSchema = new mongoose.Schema(
     group: {
       type: String, // String category for simple grouping
     },
+    // Line defaults copied into the invoice row when this item is picked
+    // (Tooth No., Batch, Freight %, GST % columns of the invoice items table).
+    tooth_no: { type: String, trim: true, default: "" },
+    batch: { type: String, trim: true, default: "" },
+    // null = not set: the invoice row keeps its own default.
+    freight_percent: { type: Number, default: null, min: 0, max: 100 },
+    gst_percent: { type: Number, default: null, min: 0, max: 100 },
     branch: {
       type: String,
       default: "",

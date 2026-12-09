@@ -12,9 +12,9 @@ const escapeRegExp = (string) => String(string).replace(/[.*+?^${}()|[\]\\]/g, "
 const tenantFilterOf = (req) => (!req.user?.is_superadmin && req.user?.tenant_id ? { tenant_id: req.user.tenant_id } : {});
 
 // Fields a client may set on an item. Anything else in the body is ignored.
-const ITEM_FIELDS = ["name", "long_description", "quantity", "rate", "amount", "tax", "tax2", "hsn_sac_code", "cess_rate", "tax_inclusive", "unit", "group", "branch", "procurementType", "categoryId", "subcategoryId", "uom", "hsn", "gstRate", "spec", "reorderLevel", "isAssembly"];
+const ITEM_FIELDS = ["name", "long_description", "quantity", "rate", "amount", "tax", "tax2", "hsn_sac_code", "cess_rate", "tax_inclusive", "unit", "group", "tooth_no", "batch", "freight_percent", "gst_percent", "branch", "procurementType", "categoryId", "subcategoryId", "uom", "hsn", "gstRate", "spec", "reorderLevel", "isAssembly"];
 
-const LIMITS = { name: 300, long_description: 5000, unit: 50, group: 100 };
+const LIMITS = { name: 300, long_description: 5000, unit: 50, group: 100, tooth_no: 200, batch: 100 };
 
 class InputError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -66,7 +66,7 @@ const buildItemData = async (req, rawBody, existing = null) => {
     if (!data.name) throw new InputError("Item Name is required");
   }
 
-  for (const f of ["long_description", "unit", "group", "hsn_sac_code", "branch"]) {
+  for (const f of ["long_description", "unit", "group", "hsn_sac_code", "branch", "tooth_no", "batch"]) {
     if (f in data) data[f] = isBlank(data[f]) ? "" : String(data[f]).trim();
   }
 
@@ -75,6 +75,10 @@ const buildItemData = async (req, rawBody, existing = null) => {
     checkLength("Description", data.long_description, LIMITS.long_description),
     checkLength("Unit", data.unit, LIMITS.unit),
     checkLength("Group", data.group, LIMITS.group),
+    checkLength("Tooth No.", data.tooth_no, LIMITS.tooth_no),
+    checkLength("Batch", data.batch, LIMITS.batch),
+    checkNumber("Freight %", data.freight_percent, { min: 0, max: 100 }),
+    checkNumber("GST %", data.gst_percent, { min: 0, max: 100 }),
     checkHsn("HSN/SAC Code", data.hsn_sac_code),
     checkNumber("Quantity", data.quantity, { min: 0 }),
     checkNumber("Rate", data.rate, { min: 0 }),
@@ -87,6 +91,10 @@ const buildItemData = async (req, rawBody, existing = null) => {
   if ("quantity" in data || existing === null) data.quantity = isBlank(data.quantity) ? 1 : Number(data.quantity);
   if ("rate" in data || existing === null) data.rate = isBlank(data.rate) ? 0 : Number(data.rate);
   if ("cess_rate" in data || existing === null) data.cess_rate = isBlank(data.cess_rate) ? 0 : Number(data.cess_rate);
+  // Blank Freight % / GST % = not set (the invoice row keeps its own default).
+  for (const f of ["freight_percent", "gst_percent"]) {
+    if (f in data) data[f] = isBlank(data[f]) ? null : Number(data[f]);
+  }
 
   // Amount is always quantity × rate (a client-sent amount is ignored).
   const qty = "quantity" in data ? data.quantity : existing?.quantity ?? 1;

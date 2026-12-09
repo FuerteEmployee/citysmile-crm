@@ -29,6 +29,12 @@ export interface ItemRecord {
   tax?: { _id: string; name: string; taxrate: number } | string | null;
   tax2?: { _id: string; name: string; taxrate: number } | string | null;
   group?: string;
+  quantity?: number;
+  tooth_no?: string;
+  batch?: string;
+  // null / missing = not set on the item.
+  freight_percent?: number | null;
+  gst_percent?: number | null;
 }
 
 interface ItemSelectProps {
@@ -46,6 +52,11 @@ export function gstRateFromItem(item: ItemRecord): number {
   const rate1 = typeof item.tax === "object" && item.tax ? item.tax.taxrate || 0 : 0;
   const rate2 = typeof item.tax2 === "object" && item.tax2 ? item.tax2.taxrate || 0 : 0;
   return rate1 + rate2;
+}
+
+/** The item's own GST % when set, otherwise the rate of its Tax Class(es). */
+export function itemGstPercent(item: ItemRecord): number {
+  return item.gst_percent !== undefined && item.gst_percent !== null ? Number(item.gst_percent) : gstRateFromItem(item);
 }
 
 const emptyNewItem = { name: "", rate: "", unit: "", hsn_sac_code: "" };

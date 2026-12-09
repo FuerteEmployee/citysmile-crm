@@ -56,7 +56,7 @@ import { financeService } from "@/api/services/finance.service";
 import { salesService } from "@/api/services/sales.service";
 import { itemService } from "@/api/services/item.service";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { ItemSelect, gstRateFromItem, type ItemRecord } from "@/components/ItemSelect";
+import { ItemSelect, itemGstPercent, type ItemRecord } from "@/components/ItemSelect";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { TableContainer, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
@@ -1158,8 +1158,10 @@ export default function InvoiceCreate() {
                     placeholder="Select item to add..."
                     onChange={(item: ItemRecord) => {
                       const taxId = typeof item.tax === "object" && item.tax ? item.tax._id : (typeof item.tax === "string" ? item.tax : "");
-                      const gstPct = gstRateFromItem(item);
-                      const qty = 1;
+                      // GST %, Qty, Tooth No., Batch and Freight % come from the
+                      // item (Items module) when set there.
+                      const gstPct = itemGstPercent(item);
+                      const qty = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
                       const rate = item.rate || 0;
                       // Prefill the editable draft row instead of committing straight to
                       // the table — the user reviews/adjusts qty, rate, etc. and confirms
@@ -1173,11 +1175,11 @@ export default function InvoiceCreate() {
                         unit: item.unit || "",
                         itemGroup: item.group || "",
                         itemHSN: item.hsn_sac_code || "",
-                        itemBatch: "",
-                        tooth_no: "",
+                        itemBatch: item.batch || "",
+                        tooth_no: item.tooth_no || "",
                         gstPercentage: gstPct,
                         freight_charge: 0,
-                        freight_percent: 1,
+                        freight_percent: item.freight_percent ?? 1,
                         amount: qty * rate
                       });
                     }}
